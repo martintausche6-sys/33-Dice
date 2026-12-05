@@ -326,17 +326,7 @@ const I18N = {
     movePrefix: "Tah #",
     emptyHistory: "Zatím nebyly zahrány žádné tahy.",
     close: "Zavřít",
-    rulesHtml: `
-      <p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p>
-      <ul>
-        <li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost a dotýkají se hranami.</li>
-        <li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li>
-        <li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li>
-        <li><strong>Otáčení:</strong> Přesunutá kostka se po tahu otočí o +1 (6 se mění na 1). Černé kostky se po přesunu automaticky neotáčejí.</li>
-        <li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li>
-      </ul>
-      <p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>
-    `
+    rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost (54 px) a dotýkají se hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li><li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li><li><strong>Otáčení:</strong> Přesunutá kostka se po tahu otočí o +1 (6 se mění na 1). Černé kostky se po přesunu automaticky neotáčejí.</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li></ul><p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>"
   },
   en: {
     title: "33 Dice",
@@ -364,17 +354,7 @@ const I18N = {
     movePrefix: "Move #",
     emptyHistory: "No moves played yet.",
     close: "Close",
-    rulesHtml: `
-      <p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p>
-      <ul>
-        <li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size and touch edge-to-edge.</li>
-        <li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li>
-        <li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li>
-        <li><strong>Increment:</strong> The moved die increases by +1 (6 wraps to 1). Black dice do not automatically increment on a move.</li>
-        <li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li>
-      </ul>
-      <p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>
-    `
+    rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size (54 px) and touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li><li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li><li><strong>Increment:</strong> The moved die increases by +1 (6 wraps to 1). Black dice do not automatically increment on a move.</li><li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li></ul><p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>"
   }
 };
 
@@ -509,7 +489,6 @@ function resetGame() {
   blackDice = Array.from({ length: 5 }, () => Array(5).fill(1));
   nodes = Array.from({ length: 4 }, () => Array(4).fill(null));
 
-  // Výchozí pozice: Modrý A4, B4, A3, B3; Červený C2, D2, C1, D1 (všechny hodnoty 1)
   const blueStarts = [[0,0],[0,1],[1,0],[1,1]];
   const redStarts = [[2,2],[2,3],[3,2],[3,3]];
   blueStarts.forEach(([r,c]) => { nodes[r][c] = { owner: 'blue', val: 1 }; });
@@ -583,7 +562,6 @@ function applyMoveState(bGrid, nGrid, move) {
   nCopy[fr][fc] = null;
   nCopy[tr][tc] = { owner: piece.owner, val: newVal };
 
-  // Černé kostky se po přesunu automaticky neotáčejí; kontroluje se pouze Reset 24
   let resetTriggered = false;
   for (let nr = 0; nr < 4; nr++) {
     for (let nc = 0; nc < 4; nc++) {
@@ -742,8 +720,7 @@ function renderHistory() {
 }
 
 function copyNotation() {
-  const text = moveHistory.map(m => m.text).join('
-');
+  const text = moveHistory.map(m => m.text).join('\n');
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('btnCopyNotation');
     btn.textContent = I18N[lang].copied;
@@ -762,7 +739,8 @@ function drawDiePips(svg, cx, cy, size, val, fillColor) {
     5: [[-off,-off],[off,-off],[0,0],[-off,off],[off,off]],
     6: [[-off,-off],[off,-off],[-off,0],[off,0],[-off,off],[off,off]]
   };
-  for (const [dx, dy] of map[val]) {
+  const pips = map[val] || map[1];
+  for (const [dx, dy] of pips) {
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('cx', cx + dx);
     c.setAttribute('cy', cy + dy);
@@ -774,12 +752,12 @@ function drawDiePips(svg, cx, cy, size, val, fillColor) {
 
 function renderBoard() {
   const svg = document.getElementById('boardSvg');
+  if (!svg) return;
   svg.innerHTML = '';
 
   const start = 70;
   const step = 90;
 
-  // Coordinates labels
   for (let i = 0; i < 4; i++) {
     const colTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     colTxt.setAttribute('x', start + step * 0.5 + i * step);
@@ -802,7 +780,6 @@ function renderBoard() {
     svg.appendChild(rowTxt);
   }
 
-  // 25 black dice (stejná velikost 54 px)
   const diceSize = 54;
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 5; c++) {
@@ -824,7 +801,6 @@ function renderBoard() {
     }
   }
 
-  // 16 inner nodes (hráčské kostky mají stejnou velikost 54 px a dotýkají se hranami)
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       const nx = start + step * 0.5 + c * step;
@@ -892,7 +868,9 @@ function renderBoard() {
   }
 }
 
-resetGame();
+document.addEventListener('DOMContentLoaded', () => {
+  resetGame();
+});
 </script>
 </body>
 </html>
