@@ -373,8 +373,6 @@ const I18N = {
   }
 };
 
-// r=0 -> řádek 4, r=1 -> řádek 3, r=2 -> řádek 2, r=3 -> řádek 1
-// c=0 -> sloupec A, c=1 -> sloupec B, c=2 -> sloupec C, c=3 -> sloupec D
 const COLS = ['A', 'B', 'C', 'D'];
 const ROWS = ['4', '3', '2', '1'];
 
@@ -382,7 +380,7 @@ let lang = 'cs';
 let mode = 'ai';
 let humanColor = 'blue';
 let humanOrder = 1;
-let incMode = 'move'; // 'move' | 'manual' | 'off'
+let incMode = 'move';
 let showSums = true;
 
 let blackDice = [];
@@ -520,8 +518,6 @@ function resetGame() {
   blackDice = Array.from({ length: 5 }, () => Array(5).fill(1));
   nodes = Array.from({ length: 4 }, () => Array(4).fill(null));
 
-  // Modrá: A4(0,0), B4(0,1), A3(1,0), B3(1,1)
-  // Červená: C2(2,2), D2(2,3), C1(3,2), D1(3,3)
   const blueStarts = [[0,0],[0,1],[1,0],[1,1]];
   const redStarts = [[2,2],[2,3],[3,2],[3,3]];
   blueStarts.forEach(([r,c]) => { nodes[r][c] = { owner: 'blue', val: 1 }; });
@@ -543,7 +539,6 @@ function resetGame() {
   scheduleAiIfNeeded();
 }
 
-// Přesun přes libovolný počet volných uzlů vodorovně, svisle nebo šikmo
 function getLegalMovesForNode(nGrid, r, c) {
   const res = [];
   const dirs = [
@@ -604,7 +599,6 @@ function applyMoveState(bGrid, nGrid, move) {
   const oldVal = piece.val;
   const newVal = incMode === 'move' ? incDie(oldVal) : oldVal;
 
-  // Okolní černé kostky kolem výchozího uzlu [fr, fc]
   const surroundingBlack = [];
   for (let dr = 0; dr <= 1; dr++) {
     for (let dc = 0; dc <= 1; dc++) {
@@ -785,8 +779,11 @@ function renderHistory() {
 }
 
 function copyNotation() {
-  const text = moveHistory.map(m => m.text).join('
-');
+  const lines = [];
+  for (let i = 0; i < moveHistory.length; i++) {
+    lines.push(moveHistory[i].text);
+  }
+  const text = lines.join(String.fromCharCode(10));
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('btnCopyNotation');
     btn.textContent = I18N[lang].copied;
