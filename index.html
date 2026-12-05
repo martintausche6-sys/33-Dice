@@ -539,32 +539,26 @@ function resetGame() {
   scheduleAiIfNeeded();
 }
 
-function getLegalMovesForNode(nGrid, r, c) {
+function getLegalMovesForNode(bGrid, nGrid, r, c) {
   const res = [];
-  const dirs = [
-    [-1,-1],[-1,0],[-1,1],
-    [0,-1],        [0,1],
-    [1,-1], [1,0], [1,1]
-  ];
-  for (const [dr, dc] of dirs) {
-    let nr = r + dr;
-    let nc = c + dc;
-    while (nr >= 0 && nr < 4 && nc >= 0 && nc < 4) {
-      if (nGrid[nr][nc] !== null) break;
-      res.push([nr, nc]);
-      nr += dr;
-      nc += dc;
+  const targetSum = getNodeBlackSum(bGrid, r, c);
+  for (let nr = 0; nr < 4; nr++) {
+    for (let nc = 0; nc < 4; nc++) {
+      if (nr === r && nc === c) continue;
+      if (nGrid[nr][nc] === null && getNodeBlackSum(bGrid, nr, nc) === targetSum) {
+        res.push([nr, nc]);
+      }
     }
   }
   return res;
 }
 
-function getAllLegalMoves(nGrid, player) {
+function getAllLegalMoves(bGrid, nGrid, player) {
   const all = [];
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       if (nGrid[r][c] && nGrid[r][c].owner === player) {
-        const targets = getLegalMovesForNode(nGrid, r, c);
+        const targets = getLegalMovesForNode(bGrid, nGrid, r, c);
         for (const [tr, tc] of targets) {
           all.push({ from: [r, c], to: [tr, tc] });
         }
@@ -643,7 +637,7 @@ function executeMove(move) {
   validTargets = [];
 
   const nextTurn = turn === 'blue' ? 'red' : 'blue';
-  const nextMoves = getAllLegalMoves(nodes, nextTurn);
+  const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
   if (nextMoves.length === 0) {
     gameOver = true;
   } else {
@@ -675,7 +669,7 @@ function scheduleAiIfNeeded() {
   updateStatus(true);
   aiTimer = setTimeout(() => {
     aiTimer = null;
-    const moves = getAllLegalMoves(nodes, turn);
+    const moves = getAllLegalMoves(blackDice, nodes, turn);
     if (moves.length === 0) return;
     const chosen = chooseBestAiMove(moves, turn);
     executeMove(chosen);
@@ -689,10 +683,10 @@ function chooseBestAiMove(moves, aiPlayer) {
 
   for (const m of moves) {
     const sim = applyMoveState(blackDice, nodes, m);
-    const oppMoves = getAllLegalMoves(sim.nGrid, opp).length;
+    const oppMoves = getAllLegalMoves(sim.bGrid, sim.nGrid, opp).length;
     if (oppMoves === 0) return m;
 
-    const myMoves = getAllLegalMoves(sim.nGrid, aiPlayer).length;
+    const myMoves = getAllLegalMoves(sim.bGrid, sim.nGrid, aiPlayer).length;
     let score = (myMoves - oppMoves) * 12;
     if (sim.resetTriggered) score += 8;
 
@@ -720,7 +714,7 @@ function handleNodeClick(r, c) {
       validTargets = [];
     } else {
       selectedNode = [r, c];
-      validTargets = getLegalMovesForNode(nodes, r, c);
+      validTargets = getLegalMovesForNode(blackDice, nodes, r, c);
     }
     renderBoard();
     return;
