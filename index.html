@@ -257,6 +257,13 @@
       </div>
 
       <div class="pill-group">
+        <span class="pill-label" id="lblIncMode">Přírůstek:</span>
+        <button class="pill active-amber" id="btnIncMove" onclick="setIncMode('move')">Po tahu</button>
+        <button class="pill" id="btnIncManual" onclick="setIncMode('manual')">Ručně</button>
+        <button class="pill" id="btnIncOff" onclick="setIncMode('off')">Vypnuto</button>
+      </div>
+
+      <div class="pill-group">
         <button class="pill active-amber" id="btnToggleSums" onclick="toggleSums()">● Součty uzlů</button>
       </div>
 
@@ -309,6 +316,10 @@ const I18N = {
     blue: "Modrá",
     red: "Červená",
     orderLbl: "Pořadí:",
+    incLbl: "Přírůstek:",
+    incMove: "Po tahu",
+    incManual: "Ručně",
+    incOff: "Vypnuto",
     sums: "Součty uzlů",
     rules: "Pravidla",
     newGame: "Nová hra",
@@ -326,7 +337,7 @@ const I18N = {
     movePrefix: "Tah #",
     emptyHistory: "Zatím nebyly zahrány žádné tahy.",
     close: "Zavřít",
-    rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost (54 px) a dotýkají se hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li><li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li><li><strong>Otáčení:</strong> Přesunutá kostka se po tahu otočí o +1 (6 se mění na 1). Černé kostky se po přesunu automaticky neotáčejí.</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li></ul><p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>"
+    rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost (54 px) a dotýkají se hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li><li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li><li><strong>Přírůstek:</strong> Volbou <em>Přírůstek</em> určíš, zda se kostky otáčejí automaticky po tahu (<em>Po tahu</em>), přidáváním ručně (<em>Ručně</em> – kliknutím na kostku), nebo vůbec (<em>Vypnuto</em>).</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li></ul><p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>"
   },
   en: {
     title: "33 Dice",
@@ -337,6 +348,10 @@ const I18N = {
     blue: "Blue",
     red: "Red",
     orderLbl: "Turn:",
+    incLbl: "Increment:",
+    incMove: "On Move",
+    incManual: "Manual",
+    incOff: "Off",
     sums: "Node Sums",
     rules: "Rules",
     newGame: "New Game",
@@ -354,10 +369,12 @@ const I18N = {
     movePrefix: "Move #",
     emptyHistory: "No moves played yet.",
     close: "Close",
-    rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size (54 px) and touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li><li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li><li><strong>Increment:</strong> The moved die increases by +1 (6 wraps to 1). Black dice do not automatically increment on a move.</li><li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li></ul><p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>"
+    rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size (54 px) and touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li><li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li><li><strong>Increment:</strong> Use <em>Increment</em> to choose whether dice increment automatically after a move (<em>On Move</em>), manually by clicking a die (<em>Manual</em>), or not at all (<em>Off</em>).</li><li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li></ul><p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>"
   }
 };
 
+// r=0 -> řádek 4, r=1 -> řádek 3, r=2 -> řádek 2, r=3 -> řádek 1
+// c=0 -> sloupec A, c=1 -> sloupec B, c=2 -> sloupec C, c=3 -> sloupec D
 const COLS = ['A', 'B', 'C', 'D'];
 const ROWS = ['4', '3', '2', '1'];
 
@@ -365,6 +382,7 @@ let lang = 'cs';
 let mode = 'ai';
 let humanColor = 'blue';
 let humanOrder = 1;
+let incMode = 'move'; // 'move' | 'manual' | 'off'
 let showSums = true;
 
 let blackDice = [];
@@ -410,6 +428,10 @@ function updateToggleButtons() {
   document.getElementById('btnOrder1').className = 'pill' + (humanOrder === 1 ? ' active-amber' : '');
   document.getElementById('btnOrder2').className = 'pill' + (humanOrder === 2 ? ' active-amber' : '');
 
+  document.getElementById('btnIncMove').className = 'pill' + (incMode === 'move' ? ' active-amber' : '');
+  document.getElementById('btnIncManual').className = 'pill' + (incMode === 'manual' ? ' active-amber' : '');
+  document.getElementById('btnIncOff').className = 'pill' + (incMode === 'off' ? ' active-amber' : '');
+
   document.getElementById('btnToggleSums').className = 'pill' + (showSums ? ' active-amber' : '');
 
   const showAiOpts = mode === 'ai';
@@ -428,6 +450,10 @@ function applyTranslations() {
   document.getElementById('btnColorBlue').textContent = t.blue;
   document.getElementById('btnColorRed').textContent = t.red;
   document.getElementById('lblOrder').textContent = t.orderLbl;
+  document.getElementById('lblIncMode').textContent = t.incLbl;
+  document.getElementById('btnIncMove').textContent = t.incMove;
+  document.getElementById('btnIncManual').textContent = t.incManual;
+  document.getElementById('btnIncOff').textContent = t.incOff;
   document.getElementById('btnToggleSums').textContent = (showSums ? '● ' : '○ ') + t.sums;
   document.getElementById('btnRules').textContent = t.rules;
   document.getElementById('btnNewGame').textContent = t.newGame;
@@ -467,6 +493,11 @@ function setHumanOrder(order) {
   resetGame();
 }
 
+function setIncMode(newIncMode) {
+  incMode = newIncMode;
+  updateToggleButtons();
+}
+
 function toggleSums() {
   showSums = !showSums;
   applyTranslations();
@@ -489,17 +520,15 @@ function resetGame() {
   blackDice = Array.from({ length: 5 }, () => Array(5).fill(1));
   nodes = Array.from({ length: 4 }, () => Array(4).fill(null));
 
+  // Modrá: A4(0,0), B4(0,1), A3(1,0), B3(1,1)
+  // Červená: C2(2,2), D2(2,3), C1(3,2), D1(3,3)
   const blueStarts = [[0,0],[0,1],[1,0],[1,1]];
   const redStarts = [[2,2],[2,3],[3,2],[3,3]];
   blueStarts.forEach(([r,c]) => { nodes[r][c] = { owner: 'blue', val: 1 }; });
   redStarts.forEach(([r,c]) => { nodes[r][c] = { owner: 'red', val: 1 }; });
 
   if (mode === 'ai') {
-    if (humanOrder === 1) {
-      turn = humanColor;
-    } else {
-      turn = humanColor === 'blue' ? 'red' : 'blue';
-    }
+    turn = humanOrder === 1 ? humanColor : (humanColor === 'blue' ? 'red' : 'blue');
   } else {
     turn = 'blue';
   }
@@ -514,6 +543,7 @@ function resetGame() {
   scheduleAiIfNeeded();
 }
 
+// Přesun přes libovolný počet volných uzlů vodorovně, svisle nebo šikmo
 function getLegalMovesForNode(nGrid, r, c) {
   const res = [];
   const dirs = [
@@ -549,19 +579,7 @@ function getAllLegalMoves(nGrid, player) {
   return all;
 }
 
-function applyMoveState(bGrid, nGrid, move) {
-  const bCopy = bGrid.map(row => [...row]);
-  const nCopy = nGrid.map(row => row.map(cell => cell ? { ...cell } : null));
-
-  const [fr, fc] = move.from;
-  const [tr, tc] = move.to;
-  const piece = nCopy[fr][fc];
-  const oldVal = piece.val;
-  const newVal = incDie(oldVal);
-
-  nCopy[fr][fc] = null;
-  nCopy[tr][tc] = { owner: piece.owner, val: newVal };
-
+function checkAndApplyReset24(bCopy) {
   let resetTriggered = false;
   for (let nr = 0; nr < 4; nr++) {
     for (let nc = 0; nc < 4; nc++) {
@@ -573,7 +591,41 @@ function applyMoveState(bGrid, nGrid, move) {
       }
     }
   }
+  return resetTriggered;
+}
 
+function applyMoveState(bGrid, nGrid, move) {
+  const bCopy = bGrid.map(row => [...row]);
+  const nCopy = nGrid.map(row => row.map(cell => cell ? { ...cell } : null));
+
+  const [fr, fc] = move.from;
+  const [tr, tc] = move.to;
+  const piece = nCopy[fr][fc];
+  const oldVal = piece.val;
+  const newVal = incMode === 'move' ? incDie(oldVal) : oldVal;
+
+  // Okolní černé kostky kolem výchozího uzlu [fr, fc]
+  const surroundingBlack = [];
+  for (let dr = 0; dr <= 1; dr++) {
+    for (let dc = 0; dc <= 1; dc++) {
+      const br = fr + dr;
+      const bc = fc + dc;
+      if (br >= 0 && br < 5 && bc >= 0 && bc < 5) {
+        surroundingBlack.push([br, bc]);
+      }
+    }
+  }
+
+  if (incMode === 'move') {
+    for (const [br, bc] of surroundingBlack) {
+      bCopy[br][bc] = incDie(bCopy[br][bc]);
+    }
+  }
+
+  nCopy[fr][fc] = null;
+  nCopy[tr][tc] = { owner: piece.owner, val: newVal };
+
+  const resetTriggered = checkAndApplyReset24(bCopy);
   const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal})${resetTriggered ? '!' : ''}`;
 
   return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered, player: piece.owner };
@@ -611,6 +663,13 @@ function executeMove(move) {
   if (!gameOver) {
     scheduleAiIfNeeded();
   }
+}
+
+function handleBlackDieClick(r, c) {
+  if (gameOver || isAiTurn() || incMode !== 'manual') return;
+  blackDice[r][c] = incDie(blackDice[r][c]);
+  checkAndApplyReset24(blackDice);
+  renderBoard();
 }
 
 function isAiTurn() {
@@ -673,6 +732,12 @@ function handleNodeClick(r, c) {
     return;
   }
 
+  if (piece && incMode === 'manual') {
+    piece.val = incDie(piece.val);
+    renderBoard();
+    return;
+  }
+
   if (selectedNode && piece === null) {
     const isTarget = validTargets.some(([tr, tc]) => tr === r && tc === c);
     if (isTarget) {
@@ -720,7 +785,8 @@ function renderHistory() {
 }
 
 function copyNotation() {
-  const text = moveHistory.map(m => m.text).join('\n');
+  const text = moveHistory.map(m => m.text).join('
+');
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('btnCopyNotation');
     btn.textContent = I18N[lang].copied;
@@ -795,6 +861,8 @@ function renderBoard() {
       rect.setAttribute('fill', '#111827');
       rect.setAttribute('stroke', '#475569');
       rect.setAttribute('stroke-width', '2');
+      rect.style.cursor = incMode === 'manual' ? 'pointer' : 'default';
+      rect.onclick = () => handleBlackDieClick(r, c);
       svg.appendChild(rect);
 
       drawDiePips(svg, cx, cy, diceSize, blackDice[r][c], '#e2e8f0');
@@ -829,7 +897,7 @@ function renderBoard() {
         ring.setAttribute('width', diceSize + 6);
         ring.setAttribute('height', diceSize + 6);
         ring.setAttribute('rx', 12);
-        ring.setAttribute('fill', 'rgba(250, 204, 21, 0.22)');
+        ring.setAttribute('fill', 'rgba(250, 204, 21, 0.24)');
         ring.setAttribute('stroke', '#facc15');
         ring.setAttribute('stroke-width', '2.5');
         ring.style.cursor = 'pointer';
