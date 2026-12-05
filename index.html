@@ -391,6 +391,7 @@ let validTargets = [];
 let moveHistory = [];
 let gameOver = false;
 let aiTimer = null;
+let pendingBlackBoost = null;
 
 function nodeName(r, c) {
   return COLS[c] + ROWS[r];
@@ -533,6 +534,7 @@ function resetGame() {
   validTargets = [];
   moveHistory = [];
   gameOver = false;
+  pendingBlackBoost = null;
 
   applyTranslations();
   renderBoard();
@@ -604,9 +606,11 @@ function applyMoveState(bGrid, nGrid, move) {
     }
   }
 
-  if (incMode === 'move') {
-    for (const [br, bc] of surroundingBlack) {
-      bCopy[br][bc] = incDie(bCopy[br][bc]);
+  if (incMode === 'move' && Array.isArray(move.boosts) && move.boosts.length > 0) {
+    for (const [br, bc, delta] of move.boosts) {
+      if (delta > 0 && br >= 0 && br < 5 && bc >= 0 && bc < 5) {
+        bCopy[br][bc] = Math.min(6, bCopy[br][bc] + delta);
+      }
     }
   }
 
@@ -619,23 +623,7 @@ function applyMoveState(bGrid, nGrid, move) {
   return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered, player: piece.owner };
 }
 
-function executeMove(move) {
-  if (gameOver) return;
-  const res = applyMoveState(blackDice, nodes, move);
-  blackDice = res.bGrid;
-  nodes = res.nGrid;
-
-  const moveNum = moveHistory.length + 1;
-  moveHistory.push({
-    num: moveNum,
-    player: res.player,
-    text: `${moveNum}. ${res.notation}`,
-    reset: res.resetTriggered
-  });
-
-  selectedNode = null;
-  validTargets = [];
-
+function finalizeTurnAfterMove() {
   const nextTurn = turn === 'blue' ? 'red' : 'blue';
   const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
   if (nextMoves.length === 0) {
@@ -653,8 +641,111 @@ function executeMove(move) {
   }
 }
 
+function getSurroundingBlackForOrigin(fr, fc) {
+  const res = [];
+  for (let dr = 0; dr <= 1; dr++) {
+    for (let dc = 0; dc <= 1; dc++) {
+      const br = fr + dr;
+      const bc = fc + dc;
+      if (br >= 0 && br < 5 && bc >= 0 && bc < 5) {
+        res.push([br, bc]);
+      }
+    }
+  }
+  return res;
+}
+
+function executeMove(move) {
+  if (gameOver) return;
+  const [fr, fc] = move.from;
+  const piece = nodes[fr][fc];
+  const oldVal = piece ? piece.val : 1;
+
+  if (incMode === 'move' && !isAiTurn() && !Array.isArray(move.boosts)) {
+    const candidates = getSurroundingBlackForOrigin(fr, fc).filter(([br, bc]) => blackDice[br][bc] < 6);
+    const totalCapacity = candidates.reduce((acc, [br, bc]) => acc + (6 - blackDice[br][bc]), 0);
+    const needed = Math.min(oldVal, totalCapacity);
+
+    if (needed > 0) {
+      const nCopy = nodes.map(row => row.map(cell => cell ? { ...cell } : null));
+      const newVal = incDie(oldVal);
+      const [tr, tc] = move.to;
+      nCopy[fr][fc] = null;
+      nCopy[tr][tc] = { owner: piece.owner, val: newVal };
+      nodes = nCopy;
+
+      pendingBlackBoost = {
+        from: [fr, fc],
+        to: [tr, tc],
+        oldVal,
+        newVal,
+        player: piece.owner,
+        remaining: needed,
+        candidates,
+        allocations: {}
+      };
+      selectedNode = null;
+      validTargets = [];
+      updateStatus(false, true);
+      renderBoard();
+      return;
+    }
+  }
+
+  const res = applyMoveState(blackDice, nodes, move);
+  blackDice = res.bGrid;
+  nodes = res.nGrid;
+
+  const moveNum = moveHistory.length + 1;
+  moveHistory.push({
+    num: moveNum,
+    player: res.player,
+    text: `${moveNum}. ${res.notation}`,
+    reset: res.resetTriggered
+  });
+
+  selectedNode = null;
+  validTargets = [];
+  pendingBlackBoost = null;
+  finalizeTurnAfterMove();
+}
+
 function handleBlackDieClick(r, c) {
-  if (gameOver || isAiTurn() || incMode !== 'manual') return;
+  if (gameOver || isAiTurn()) return;
+
+  if (pendingBlackBoost) {
+    const isCand = pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c);
+    if (!isCand) return;
+    if (blackDice[r][c] >= 6 || pendingBlackBoost.remaining <= 0) return;
+
+    blackDice[r][c] += 1;
+    const key = `${r},${c}`;
+    pendingBlackBoost.allocations[key] = (pendingBlackBoost.allocations[key] || 0) + 1;
+    pendingBlackBoost.remaining -= 1;
+
+    if (pendingBlackBoost.remaining === 0) {
+      const resetTriggered = checkAndApplyReset24(blackDice);
+      const [fr, fc] = pendingBlackBoost.from;
+      const [tr, tc] = pendingBlackBoost.to;
+      const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${pendingBlackBoost.oldVal}-${pendingBlackBoost.newVal})${resetTriggered ? '!' : ''}`;
+      const moveNum = moveHistory.length + 1;
+      moveHistory.push({
+        num: moveNum,
+        player: pendingBlackBoost.player,
+        text: `${moveNum}. ${notation}`,
+        reset: resetTriggered
+      });
+      pendingBlackBoost = null;
+      finalizeTurnAfterMove();
+      return;
+    }
+
+    updateStatus(false, true);
+    renderBoard();
+    return;
+  }
+
+  if (incMode !== 'manual') return;
   blackDice[r][c] = incDie(blackDice[r][c]);
   checkAndApplyReset24(blackDice);
   renderBoard();
@@ -676,12 +767,31 @@ function scheduleAiIfNeeded() {
   }, 420);
 }
 
+function buildDefaultAiBoosts(bGrid, move) {
+  const [fr, fc] = move.from;
+  const piece = nodes[fr][fc];
+  const oldVal = piece ? piece.val : 1;
+  const cands = getSurroundingBlackForOrigin(fr, fc).filter(([br, bc]) => bGrid[br][bc] < 6);
+  let rem = oldVal;
+  const boosts = [];
+  for (const [br, bc] of cands) {
+    if (rem <= 0) break;
+    const add = Math.min(rem, 6 - bGrid[br][bc]);
+    if (add > 0) {
+      boosts.push([br, bc, add]);
+      rem -= add;
+    }
+  }
+  return boosts;
+}
+
 function chooseBestAiMove(moves, aiPlayer) {
   const opp = aiPlayer === 'blue' ? 'red' : 'blue';
   let bestScore = -Infinity;
   let bestMoves = [];
 
-  for (const m of moves) {
+  for (const rawMove of moves) {
+    const m = { ...rawMove, boosts: buildDefaultAiBoosts(blackDice, rawMove) };
     const sim = applyMoveState(blackDice, nodes, m);
     const oppMoves = getAllLegalMoves(sim.bGrid, sim.nGrid, opp).length;
     if (oppMoves === 0) return m;
@@ -705,7 +815,7 @@ function chooseBestAiMove(moves, aiPlayer) {
 }
 
 function handleNodeClick(r, c) {
-  if (gameOver || isAiTurn()) return;
+  if (gameOver || isAiTurn() || pendingBlackBoost) return;
   const piece = nodes[r][c];
 
   if (piece && piece.owner === turn) {
@@ -734,12 +844,21 @@ function handleNodeClick(r, c) {
   }
 }
 
-function updateStatus(thinking = false) {
+function updateStatus(thinking = false, selectingBoost = false) {
   const t = I18N[lang];
   const statusEl = document.getElementById('statusText');
   const counterEl = document.getElementById('turnCounter');
 
   counterEl.textContent = t.movePrefix + (moveHistory.length + 1);
+
+  if (selectingBoost && pendingBlackBoost) {
+    const dotColor = turn === 'blue' ? '#3b82f6' : '#ef4444';
+    const msg = lang === 'cs'
+      ? `Klikni na okolní černé kostky (zbývá zvýšit o: ${pendingBlackBoost.remaining})`
+      : `Click surrounding black dice (remaining boost: ${pendingBlackBoost.remaining})`;
+    statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${msg}`;
+    return;
+  }
 
   if (gameOver) {
     const winner = turn;
@@ -843,6 +962,7 @@ function renderBoard() {
       const cx = start + c * step;
       const cy = start + r * step;
 
+      const isBoostCand = pendingBlackBoost && pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c) && blackDice[r][c] < 6;
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       rect.setAttribute('x', cx - diceSize / 2);
       rect.setAttribute('y', cy - diceSize / 2);
@@ -850,9 +970,9 @@ function renderBoard() {
       rect.setAttribute('height', diceSize);
       rect.setAttribute('rx', 10);
       rect.setAttribute('fill', '#111827');
-      rect.setAttribute('stroke', '#475569');
-      rect.setAttribute('stroke-width', '2');
-      rect.style.cursor = incMode === 'manual' ? 'pointer' : 'default';
+      rect.setAttribute('stroke', isBoostCand ? '#facc15' : '#475569');
+      rect.setAttribute('stroke-width', isBoostCand ? '3' : '2');
+      rect.style.cursor = (incMode === 'manual' || isBoostCand) ? 'pointer' : 'default';
       rect.onclick = () => handleBlackDieClick(r, c);
       svg.appendChild(rect);
 
