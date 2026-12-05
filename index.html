@@ -19,7 +19,6 @@
     --green: #059669;
     --amber: #d97706;
     --board-bg: #163024;
-    --board-grid: #234736;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   body {
@@ -202,7 +201,6 @@
   .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
   .move-blue { color: var(--blue-light); font-weight: 600; }
   .move-red { color: var(--red-light); font-weight: 600; }
-  .move-reset { color: #fbbf24; font-weight: 700; }
 
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(0,0,0,0.72);
@@ -331,13 +329,13 @@ const I18N = {
     rulesHtml: `
       <p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p>
       <ul>
-        <li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1).</li>
+        <li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost a dotýkají se hranami.</li>
         <li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li>
-        <li><strong>Pohyb (Krok A):</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li>
-        <li><strong>Otáčení (Krok B):</strong> Přesunutou kostku otoč o +1 (6 se mění na 1). Čtyři černé kostky kolem <em>výchozího</em> uzlu se také otočí o +1.</li>
-        <li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se okamžitě resetují na 1.</li>
+        <li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li>
+        <li><strong>Otáčení:</strong> Přesunutá kostka se po tahu otočí o +1 (6 se mění na 1). Černé kostky se po přesunu automaticky neotáčejí.</li>
+        <li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li>
       </ul>
-      <p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po) [HL, HP, DL, DP]</code></p>
+      <p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>
     `
   },
   en: {
@@ -369,13 +367,13 @@ const I18N = {
     rulesHtml: `
       <p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p>
       <ul>
-        <li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1).</li>
+        <li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size and touch edge-to-edge.</li>
         <li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li>
-        <li><strong>Move (Step A):</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li>
-        <li><strong>Increment (Step B):</strong> Increase the moved die by +1 (6 wraps to 1). All 4 black dice surrounding the <em>origin</em> node also increase by +1.</li>
-        <li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 immediately reset to 1.</li>
+        <li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li>
+        <li><strong>Increment:</strong> The moved die increases by +1 (6 wraps to 1). Black dice do not automatically increment on a move.</li>
+        <li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li>
       </ul>
-      <p><strong>Notation:</strong> <code>#. From/To (before-after) [TL, TR, BL, BR]</code></p>
+      <p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>
     `
   }
 };
@@ -511,6 +509,7 @@ function resetGame() {
   blackDice = Array.from({ length: 5 }, () => Array(5).fill(1));
   nodes = Array.from({ length: 4 }, () => Array(4).fill(null));
 
+  // Výchozí pozice: Modrý A4, B4, A3, B3; Červený C2, D2, C1, D1 (všechny hodnoty 1)
   const blueStarts = [[0,0],[0,1],[1,0],[1,1]];
   const redStarts = [[2,2],[2,3],[3,2],[3,3]];
   blueStarts.forEach(([r,c]) => { nodes[r][c] = { owner: 'blue', val: 1 }; });
@@ -584,11 +583,7 @@ function applyMoveState(bGrid, nGrid, move) {
   nCopy[fr][fc] = null;
   nCopy[tr][tc] = { owner: piece.owner, val: newVal };
 
-  const surround = getSurroundBlackCoords(fr, fc);
-  for (const [br, bc] of surround) {
-    bCopy[br][bc] = incDie(bCopy[br][bc]);
-  }
-
+  // Černé kostky se po přesunu automaticky neotáčejí; kontroluje se pouze Reset 24
   let resetTriggered = false;
   for (let nr = 0; nr < 4; nr++) {
     for (let nc = 0; nc < 4; nc++) {
@@ -601,8 +596,7 @@ function applyMoveState(bGrid, nGrid, move) {
     }
   }
 
-  const zVals = surround.map(([br, bc]) => bCopy[br][bc]);
-  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal}) [${zVals.join(',')}]${resetTriggered ? '!' : ''}`;
+  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal})${resetTriggered ? '!' : ''}`;
 
   return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered, player: piece.owner };
 }
@@ -748,7 +742,8 @@ function renderHistory() {
 }
 
 function copyNotation() {
-  const text = moveHistory.map(m => m.text).join('\n');
+  const text = moveHistory.map(m => m.text).join('
+');
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('btnCopyNotation');
     btn.textContent = I18N[lang].copied;
@@ -807,30 +802,29 @@ function renderBoard() {
     svg.appendChild(rowTxt);
   }
 
-  // 25 black dice
-  const blackSize = 54;
+  // 25 black dice (stejná velikost 54 px)
+  const diceSize = 54;
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 5; c++) {
       const cx = start + c * step;
       const cy = start + r * step;
 
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('x', cx - blackSize / 2);
-      rect.setAttribute('y', cy - blackSize / 2);
-      rect.setAttribute('width', blackSize);
-      rect.setAttribute('height', blackSize);
+      rect.setAttribute('x', cx - diceSize / 2);
+      rect.setAttribute('y', cy - diceSize / 2);
+      rect.setAttribute('width', diceSize);
+      rect.setAttribute('height', diceSize);
       rect.setAttribute('rx', 10);
       rect.setAttribute('fill', '#111827');
       rect.setAttribute('stroke', '#475569');
       rect.setAttribute('stroke-width', '2');
       svg.appendChild(rect);
 
-      drawDiePips(svg, cx, cy, blackSize, blackDice[r][c], '#e2e8f0');
+      drawDiePips(svg, cx, cy, diceSize, blackDice[r][c], '#e2e8f0');
     }
   }
 
-  // 16 inner nodes (edges touching)
-  const playerSize = 36;
+  // 16 inner nodes (hráčské kostky mají stejnou velikost 54 px a dotýkají se hranami)
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       const nx = start + step * 0.5 + c * step;
@@ -843,7 +837,7 @@ function renderBoard() {
         const sum = getNodeBlackSum(blackDice, r, c);
         const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         badge.setAttribute('x', nx);
-        badge.setAttribute('y', ny - 21);
+        badge.setAttribute('y', ny - diceSize / 2 - 4);
         badge.setAttribute('text-anchor', 'middle');
         badge.setAttribute('fill', sum >= 20 ? '#fbbf24' : '#86efac');
         badge.setAttribute('font-size', '11');
@@ -853,11 +847,13 @@ function renderBoard() {
       }
 
       if (isTarget) {
-        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        ring.setAttribute('cx', nx);
-        ring.setAttribute('cy', ny);
-        ring.setAttribute('r', 15);
-        ring.setAttribute('fill', 'rgba(250, 204, 21, 0.25)');
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        ring.setAttribute('x', nx - diceSize / 2 - 3);
+        ring.setAttribute('y', ny - diceSize / 2 - 3);
+        ring.setAttribute('width', diceSize + 6);
+        ring.setAttribute('height', diceSize + 6);
+        ring.setAttribute('rx', 12);
+        ring.setAttribute('fill', 'rgba(250, 204, 21, 0.22)');
         ring.setAttribute('stroke', '#facc15');
         ring.setAttribute('stroke-width', '2.5');
         ring.style.cursor = 'pointer';
@@ -867,24 +863,26 @@ function renderBoard() {
 
       if (piece) {
         const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', nx - playerSize / 2);
-        rect.setAttribute('y', ny - playerSize / 2);
-        rect.setAttribute('width', playerSize);
-        rect.setAttribute('height', playerSize);
-        rect.setAttribute('rx', 8);
+        rect.setAttribute('x', nx - diceSize / 2);
+        rect.setAttribute('y', ny - diceSize / 2);
+        rect.setAttribute('width', diceSize);
+        rect.setAttribute('height', diceSize);
+        rect.setAttribute('rx', 10);
         rect.setAttribute('fill', piece.owner === 'blue' ? '#2563eb' : '#dc2626');
         rect.setAttribute('stroke', isSelected ? '#facc15' : '#ffffff');
-        rect.setAttribute('stroke-width', isSelected ? '3' : '1.5');
+        rect.setAttribute('stroke-width', isSelected ? '3.5' : '2');
         rect.style.cursor = 'pointer';
         rect.onclick = () => handleNodeClick(r, c);
         svg.appendChild(rect);
 
-        drawDiePips(svg, nx, ny, playerSize, piece.val, '#ffffff');
+        drawDiePips(svg, nx, ny, diceSize, piece.val, '#ffffff');
       } else {
-        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        hit.setAttribute('cx', nx);
-        hit.setAttribute('cy', ny);
-        hit.setAttribute('r', 18);
+        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        hit.setAttribute('x', nx - diceSize / 2);
+        hit.setAttribute('y', ny - diceSize / 2);
+        hit.setAttribute('width', diceSize);
+        hit.setAttribute('height', diceSize);
+        hit.setAttribute('rx', 10);
         hit.setAttribute('fill', 'transparent');
         hit.style.cursor = isTarget ? 'pointer' : 'default';
         hit.onclick = () => handleNodeClick(r, c);
