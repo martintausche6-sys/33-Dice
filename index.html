@@ -628,8 +628,6 @@ function finalizeTurnAfterMove() {
   const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
   if (nextMoves.length === 0) {
     gameOver = true;
-  } else {
-    turn = nextTurn;
   }
 
   updateStatus();
@@ -637,6 +635,8 @@ function finalizeTurnAfterMove() {
   renderBoard();
 
   if (!gameOver) {
+    turn = nextTurn;
+    updateStatus();
     scheduleAiIfNeeded();
   }
 }
