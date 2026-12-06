@@ -197,7 +197,32 @@
     border-radius: 6px;
     display: flex;
     gap: 8px;
+    cursor: pointer;
   }
+  .move-row:hover { background: rgba(255,255,255,0.08); }
+  .move-row.active-move { background: rgba(37, 99, 235, 0.25); outline: 1px solid rgba(96, 165, 250, 0.45); }
+  .nav-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    align-items: center;
+  }
+  .nav-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex: 1;
+  }
+  .nav-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .nav-btn:not(:disabled):hover { filter: brightness(1.15); }
   .move-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
   .move-blue { color: var(--blue-light); font-weight: 600; }
   .move-red { color: var(--red-light); font-weight: 600; }
@@ -293,6 +318,12 @@
       <span id="uiHistoryTitle">Zápis partie (notace)</span>
       <button class="action-btn" style="padding:4px 10px;font-size:12px;" id="btnCopyNotation" onclick="copyNotation()">Kopírovat</button>
     </div>
+    <div class="nav-bar">
+      <button class="nav-btn" id="btnNavStart" onclick="goToMove(0)" title="Začátek">|&lt;</button>
+      <button class="nav-btn" id="btnNavPrev" onclick="stepMove(-1)" title="Zpět">&lt;</button>
+      <button class="nav-btn" id="btnNavNext" onclick="stepMove(1)" title="Vpřed">&gt;</button>
+      <button class="nav-btn" id="btnNavEnd" onclick="goToMove(moveHistory.length)" title="Konec">&gt;|</button>
+    </div>
     <div class="history-box" id="historyBox"></div>
   </div>
 </div>
@@ -336,6 +367,7 @@ const I18N = {
     winRed: "Vítězí Červený hráč! (Soupeř nemá platný tah)",
     movePrefix: "Tah #",
     emptyHistory: "Zatím nebyly zahrány žádné tahy.",
+    viewingMove: "Prohlížení tahu #{n} / {total}",
     close: "Zavřít",
     rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Všechny kostky mají stejnou velikost (54 px) a dotýkají se hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, B4, A3, B3 (hodnota 1). Červený na C2, D2, C1, D1 (hodnota 1). Všechny černé kostky mají hodnotu 1.</li><li><strong>Pohyb:</strong> Posuň jednu svou kostku po přímé lince (vodorovně, svisle nebo šikmo) přes libovolný počet volných uzlů na jiný volný uzel.</li><li><strong>Přírůstek:</strong> Volbou <em>Přírůstek</em> určíš, zda se kostky otáčejí automaticky po tahu (<em>Po tahu</em>), přidáváním ručně (<em>Ručně</em> – kliknutím na kostku), nebo vůbec (<em>Vypnuto</em>).</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne přesně 24, všechny čtyři se resetují na 1.</li></ul><p><strong>Notace:</strong> <code>Číslo. Odkud/Kam (před-po)</code></p>"
   },
@@ -368,6 +400,7 @@ const I18N = {
     winRed: "Red Player Wins! (Opponent has no legal moves)",
     movePrefix: "Move #",
     emptyHistory: "No moves played yet.",
+    viewingMove: "Viewing move #{n} / {total}",
     close: "Close",
     rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). All dice share the same size (54 px) and touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, B4, A3, B3 (value 1). Red starts on C2, D2, C1, D1 (value 1). All black dice start at 1.</li><li><strong>Move:</strong> Slide one of your dice in a straight line (orthogonal or diagonal) across empty nodes to any empty node.</li><li><strong>Increment:</strong> Use <em>Increment</em> to choose whether dice increment automatically after a move (<em>On Move</em>), manually by clicking a die (<em>Manual</em>), or not at all (<em>Off</em>).</li><li><strong>Reset 24:</strong> Whenever the 4 black dice around any node sum to exactly 24, all 4 reset to 1.</li></ul><p><strong>Notation:</strong> <code>#. From/To (before-after)</code></p>"
   }
@@ -389,9 +422,74 @@ let turn = 'blue';
 let selectedNode = null;
 let validTargets = [];
 let moveHistory = [];
+let stateSnapshots = [];
+let viewIndex = 0;
 let gameOver = false;
 let aiTimer = null;
 let pendingBlackBoost = null;
+
+function cloneGrid(g) {
+  return g.map(row => [...row]);
+}
+
+function cloneNodes(n) {
+  return n.map(row => row.map(cell => cell ? { ...cell } : null));
+}
+
+function recordSnapshot() {
+  stateSnapshots.push({
+    blackDice: cloneGrid(blackDice),
+    nodes: cloneNodes(nodes),
+    turn,
+    gameOver
+  });
+  viewIndex = stateSnapshots.length - 1;
+}
+
+function isViewingPast() {
+  return viewIndex < stateSnapshots.length - 1;
+}
+
+function goToMove(idx) {
+  if (pendingBlackBoost) return;
+  if (idx < 0) idx = 0;
+  if (idx >= stateSnapshots.length) idx = stateSnapshots.length - 1;
+  if (aiTimer) {
+    clearTimeout(aiTimer);
+    aiTimer = null;
+  }
+  viewIndex = idx;
+  const snap = stateSnapshots[viewIndex];
+  blackDice = cloneGrid(snap.blackDice);
+  nodes = cloneNodes(snap.nodes);
+  turn = snap.turn;
+  gameOver = snap.gameOver;
+  selectedNode = null;
+  validTargets = [];
+  updateStatus();
+  renderHistory();
+  renderBoard();
+  if (!isViewingPast() && !gameOver) {
+    scheduleAiIfNeeded();
+  }
+}
+
+function stepMove(delta) {
+  goToMove(viewIndex + delta);
+}
+
+function updateNavButtons() {
+  const bStart = document.getElementById('btnNavStart');
+  const bPrev = document.getElementById('btnNavPrev');
+  const bNext = document.getElementById('btnNavNext');
+  const bEnd = document.getElementById('btnNavEnd');
+  if (!bStart) return;
+  const disabledAll = Boolean(pendingBlackBoost) || stateSnapshots.length <= 1;
+  bStart.disabled = disabledAll || viewIndex <= 0;
+  bPrev.disabled = disabledAll || viewIndex <= 0;
+  bNext.disabled = disabledAll || viewIndex >= stateSnapshots.length - 1;
+  bEnd.disabled = disabledAll || viewIndex >= stateSnapshots.length - 1;
+}
 
 function nodeName(r, c) {
   return COLS[c] + ROWS[r];
@@ -533,8 +631,11 @@ function resetGame() {
   selectedNode = null;
   validTargets = [];
   moveHistory = [];
+  stateSnapshots = [];
+  viewIndex = 0;
   gameOver = false;
   pendingBlackBoost = null;
+  recordSnapshot();
 
   applyTranslations();
   renderBoard();
@@ -629,15 +730,16 @@ function finalizeTurnAfterMove() {
   const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
   if (nextMoves.length === 0) {
     gameOver = true;
+  } else {
+    turn = nextTurn;
   }
 
+  recordSnapshot();
   updateStatus();
   renderHistory();
   renderBoard();
 
   if (!gameOver) {
-    turn = nextTurn;
-    updateStatus();
     scheduleAiIfNeeded();
   }
 }
@@ -658,6 +760,10 @@ function getSurroundingBlackForOrigin(fr, fc) {
 
 function executeMove(move) {
   if (gameOver) return;
+  if (isViewingPast()) {
+    moveHistory = moveHistory.slice(0, viewIndex);
+    stateSnapshots = stateSnapshots.slice(0, viewIndex + 1);
+  }
   const [fr, fc] = move.from;
   const piece = nodes[fr][fc];
   const oldVal = piece ? piece.val : 1;
@@ -688,6 +794,7 @@ function executeMove(move) {
       selectedNode = null;
       validTargets = [];
       updateStatus(false, true);
+      updateNavButtons();
       renderBoard();
       return;
     }
@@ -750,6 +857,9 @@ function handleBlackDieClick(r, c) {
   if (incMode !== 'manual') return;
   blackDice[r][c] = incDie(blackDice[r][c]);
   checkAndApplyReset24(blackDice);
+  if (stateSnapshots[viewIndex]) {
+    stateSnapshots[viewIndex].blackDice = cloneGrid(blackDice);
+  }
   renderBoard();
 }
 
@@ -834,6 +944,9 @@ function handleNodeClick(r, c) {
 
   if (piece && incMode === 'manual') {
     piece.val = incDie(piece.val);
+    if (stateSnapshots[viewIndex]) {
+      stateSnapshots[viewIndex].nodes = cloneNodes(nodes);
+    }
     renderBoard();
     return;
   }
@@ -851,7 +964,13 @@ function updateStatus(thinking = false, selectingBoost = false) {
   const statusEl = document.getElementById('statusText');
   const counterEl = document.getElementById('turnCounter');
 
-  counterEl.textContent = t.movePrefix + (moveHistory.length + 1);
+  updateNavButtons();
+
+  if (isViewingPast()) {
+    counterEl.textContent = t.viewingMove.replace('{n}', viewIndex).replace('{total}', moveHistory.length);
+  } else {
+    counterEl.textContent = t.movePrefix + (moveHistory.length + 1);
+  }
 
   if (selectingBoost && pendingBlackBoost) {
     const dotColor = turn === 'blue' ? '#3b82f6' : '#ef4444';
@@ -886,11 +1005,14 @@ function renderHistory() {
     box.innerHTML = `<div style="color:var(--muted);padding:6px;">${t.emptyHistory}</div>`;
     return;
   }
-  box.innerHTML = moveHistory.map(m => {
+  box.innerHTML = moveHistory.map((m, idx) => {
     const cls = m.player === 'blue' ? 'move-blue' : 'move-red';
-    return `<div class="move-row"><span class="${cls}">${m.text}</span></div>`;
+    const activeCls = (idx + 1 === viewIndex) ? ' active-move' : '';
+    return `<div class="move-row${activeCls}" onclick="goToMove(${idx + 1})"><span class="${cls}">${m.text}</span></div>`;
   }).join('');
-  box.scrollTop = box.scrollHeight;
+  if (!isViewingPast()) {
+    box.scrollTop = box.scrollHeight;
+  }
 }
 
 function copyNotation() {
