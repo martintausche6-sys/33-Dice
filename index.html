@@ -618,7 +618,8 @@ function applyMoveState(bGrid, nGrid, move) {
   nCopy[tr][tc] = { owner: piece.owner, val: newVal };
 
   const resetTriggered = checkAndApplyReset24(bCopy);
-  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal})${resetTriggered ? '!' : ''}`;
+  const zVals = getSurroundBlackCoords(fr, fc).map(([br, bc]) => bCopy[br][bc]).join(',');
+  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal}) [${zVals}]${resetTriggered ? '!' : ''}`;
 
   return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered, player: piece.owner };
 }
@@ -727,7 +728,8 @@ function handleBlackDieClick(r, c) {
       const resetTriggered = checkAndApplyReset24(blackDice);
       const [fr, fc] = pendingBlackBoost.from;
       const [tr, tc] = pendingBlackBoost.to;
-      const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${pendingBlackBoost.oldVal}-${pendingBlackBoost.newVal})${resetTriggered ? '!' : ''}`;
+      const zVals = getSurroundBlackCoords(fr, fc).map(([br, bc]) => blackDice[br][bc]).join(',');
+      const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${pendingBlackBoost.oldVal}-${pendingBlackBoost.newVal}) [${zVals}]${resetTriggered ? '!' : ''}`;
       const moveNum = moveHistory.length + 1;
       moveHistory.push({
         num: moveNum,
