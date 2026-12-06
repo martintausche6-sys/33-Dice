@@ -161,18 +161,6 @@
     touch-action: manipulation;
   }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 12px;
-    font-size: 12px;
-    color: var(--muted);
-    justify-content: center;
-  }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
-
   .side-title {
     font-size: 15px;
     font-weight: 700;
@@ -282,13 +270,6 @@
       </div>
 
       <div class="pill-group">
-        <span class="pill-label" id="lblIncMode">Přírůstek:</span>
-        <button class="pill active-amber" id="btnIncMove" onclick="setIncMode('move')">Po tahu</button>
-        <button class="pill" id="btnIncManual" onclick="setIncMode('manual')">Ručně</button>
-        <button class="pill" id="btnIncOff" onclick="setIncMode('off')">Vypnuto</button>
-      </div>
-
-      <div class="pill-group">
         <button class="pill active-amber" id="btnToggleSums" onclick="toggleSums()">● Součty uzlů</button>
       </div>
 
@@ -304,11 +285,6 @@
     <div class="board-wrap">
       <div class="board-grid-container">
         <svg id="boardSvg" viewBox="0 0 500 500"></svg>
-      </div>
-      <div class="legend">
-        <span><i class="swatch" style="background:#2563eb;"></i> <span id="legBlue">Modrý (4×)</span></span>
-        <span><i class="swatch" style="background:#dc2626;"></i> <span id="legRed">Červený (4×)</span></span>
-        <span><i class="swatch" style="background:#1e293b;border:1px solid #64748b;"></i> <span id="legBlack">Černé (25×)</span></span>
       </div>
     </div>
   </div>
@@ -347,16 +323,9 @@ const I18N = {
     blue: "Modrá",
     red: "Červená",
     orderLbl: "Pořadí:",
-    incLbl: "Přírůstek:",
-    incMove: "Po tahu",
-    incManual: "Ručně",
-    incOff: "Vypnuto",
     sums: "Součty uzlů",
     rules: "Pravidla",
     newGame: "Nová hra",
-    legBlue: "Modrý (4×)",
-    legRed: "Červený (4×)",
-    legBlack: "Černé (25×)",
     historyTitle: "Zápis partie (notace)",
     copy: "Kopírovat",
     copied: "Zkopírováno!",
@@ -380,16 +349,9 @@ const I18N = {
     blue: "Blue",
     red: "Red",
     orderLbl: "Turn:",
-    incLbl: "Increment:",
-    incMove: "On Move",
-    incManual: "Manual",
-    incOff: "Off",
     sums: "Node Sums",
     rules: "Rules",
     newGame: "New Game",
-    legBlue: "Blue (4×)",
-    legRed: "Red (4×)",
-    legBlack: "Black (25×)",
     historyTitle: "Game Notation",
     copy: "Copy",
     copied: "Copied!",
@@ -413,7 +375,6 @@ let lang = 'cs';
 let mode = 'ai';
 let humanColor = 'blue';
 let humanOrder = 1;
-let incMode = 'move';
 let showSums = true;
 
 let blackDice = [];
@@ -525,10 +486,6 @@ function updateToggleButtons() {
   document.getElementById('btnOrder1').className = 'pill' + (humanOrder === 1 ? ' active-amber' : '');
   document.getElementById('btnOrder2').className = 'pill' + (humanOrder === 2 ? ' active-amber' : '');
 
-  document.getElementById('btnIncMove').className = 'pill' + (incMode === 'move' ? ' active-amber' : '');
-  document.getElementById('btnIncManual').className = 'pill' + (incMode === 'manual' ? ' active-amber' : '');
-  document.getElementById('btnIncOff').className = 'pill' + (incMode === 'off' ? ' active-amber' : '');
-
   document.getElementById('btnToggleSums').className = 'pill' + (showSums ? ' active-amber' : '');
 
   const showAiOpts = mode === 'ai';
@@ -547,16 +504,9 @@ function applyTranslations() {
   document.getElementById('btnColorBlue').textContent = t.blue;
   document.getElementById('btnColorRed').textContent = t.red;
   document.getElementById('lblOrder').textContent = t.orderLbl;
-  document.getElementById('lblIncMode').textContent = t.incLbl;
-  document.getElementById('btnIncMove').textContent = t.incMove;
-  document.getElementById('btnIncManual').textContent = t.incManual;
-  document.getElementById('btnIncOff').textContent = t.incOff;
   document.getElementById('btnToggleSums').textContent = (showSums ? '● ' : '○ ') + t.sums;
   document.getElementById('btnRules').textContent = t.rules;
   document.getElementById('btnNewGame').textContent = t.newGame;
-  document.getElementById('legBlue').textContent = t.legBlue;
-  document.getElementById('legRed').textContent = t.legRed;
-  document.getElementById('legBlack').textContent = t.legBlack;
   document.getElementById('uiHistoryTitle').textContent = t.historyTitle;
   document.getElementById('btnCopyNotation').textContent = t.copy;
   document.getElementById('rulesHeading').textContent = t.rules + ' – ' + t.title;
@@ -588,11 +538,6 @@ function setHumanOrder(order) {
   humanOrder = order;
   updateToggleButtons();
   resetGame();
-}
-
-function setIncMode(newIncMode) {
-  incMode = newIncMode;
-  updateToggleButtons();
 }
 
 function toggleSums() {
@@ -694,7 +639,7 @@ function applyMoveState(bGrid, nGrid, move) {
   const [tr, tc] = move.to;
   const piece = nCopy[fr][fc];
   const oldVal = piece.val;
-  const newVal = incMode === 'move' ? incDie(oldVal) : oldVal;
+  const newVal = incDie(oldVal);
 
   const surroundingBlack = [];
   for (let dr = 0; dr <= 1; dr++) {
@@ -707,7 +652,7 @@ function applyMoveState(bGrid, nGrid, move) {
     }
   }
 
-  if (incMode === 'move' && Array.isArray(move.boosts) && move.boosts.length > 0) {
+  if (Array.isArray(move.boosts) && move.boosts.length > 0) {
     for (const [br, bc, delta] of move.boosts) {
       if (delta > 0 && br >= 0 && br < 5 && bc >= 0 && bc < 5) {
         bCopy[br][bc] = Math.min(6, bCopy[br][bc] + delta);
@@ -768,7 +713,7 @@ function executeMove(move) {
   const piece = nodes[fr][fc];
   const oldVal = piece ? piece.val : 1;
 
-  if (incMode === 'move' && !isAiTurn() && !Array.isArray(move.boosts)) {
+  if (!isAiTurn() && !Array.isArray(move.boosts)) {
     const candidates = getSurroundingBlackForOrigin(fr, fc).filter(([br, bc]) => blackDice[br][bc] < 6);
     const totalCapacity = candidates.reduce((acc, [br, bc]) => acc + (6 - blackDice[br][bc]), 0);
     const needed = Math.min(oldVal, totalCapacity);
@@ -854,13 +799,7 @@ function handleBlackDieClick(r, c) {
     return;
   }
 
-  if (incMode !== 'manual') return;
-  blackDice[r][c] = incDie(blackDice[r][c]);
-  checkAndApplyReset24(blackDice);
-  if (stateSnapshots[viewIndex]) {
-    stateSnapshots[viewIndex].blackDice = cloneGrid(blackDice);
-  }
-  renderBoard();
+  return;
 }
 
 function isAiTurn() {
@@ -937,15 +876,6 @@ function handleNodeClick(r, c) {
     } else {
       selectedNode = [r, c];
       validTargets = getLegalMovesForNode(blackDice, nodes, r, c);
-    }
-    renderBoard();
-    return;
-  }
-
-  if (piece && incMode === 'manual') {
-    piece.val = incDie(piece.val);
-    if (stateSnapshots[viewIndex]) {
-      stateSnapshots[viewIndex].nodes = cloneNodes(nodes);
     }
     renderBoard();
     return;
@@ -1096,7 +1026,7 @@ function renderBoard() {
       rect.setAttribute('fill', '#111827');
       rect.setAttribute('stroke', isBoostCand ? '#facc15' : '#475569');
       rect.setAttribute('stroke-width', isBoostCand ? '3' : '2');
-      rect.style.cursor = (incMode === 'manual' || isBoostCand) ? 'pointer' : 'default';
+      rect.style.cursor = isBoostCand ? 'pointer' : 'default';
       rect.onclick = () => handleBlackDieClick(r, c);
       svg.appendChild(rect);
 
