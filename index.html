@@ -1019,21 +1019,21 @@ function renderBoard() {
   for (let i = 0; i < 4; i++) {
     const colTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     colTxt.setAttribute('x', start + step * 0.5 + i * step);
-    colTxt.setAttribute('y', 26);
+    colTxt.setAttribute('y', 28);
     colTxt.setAttribute('text-anchor', 'middle');
     colTxt.setAttribute('fill', '#94a3b8');
-    colTxt.setAttribute('font-size', '18');
-    colTxt.setAttribute('font-weight', '700');
+    colTxt.setAttribute('font-size', '22');
+    colTxt.setAttribute('font-weight', '900');
     colTxt.textContent = COLS[i];
     svg.appendChild(colTxt);
 
     const rowTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     rowTxt.setAttribute('x', 24);
-    rowTxt.setAttribute('y', start + step * 0.5 + i * step + 5);
+    rowTxt.setAttribute('y', start + step * 0.5 + i * step + 7);
     rowTxt.setAttribute('text-anchor', 'middle');
     rowTxt.setAttribute('fill', '#94a3b8');
-    rowTxt.setAttribute('font-size', '18');
-    rowTxt.setAttribute('font-weight', '700');
+    rowTxt.setAttribute('font-size', '22');
+    rowTxt.setAttribute('font-weight', '900');
     rowTxt.textContent = ROWS[i];
     svg.appendChild(rowTxt);
   }
@@ -1126,6 +1126,10 @@ function renderBoard() {
           badge.setAttribute('text-anchor', 'middle');
         }
         badge.setAttribute('fill', '#facc15');
+        badge.setAttribute('stroke', '#000000');
+        badge.setAttribute('stroke-width', '2.5');
+        badge.setAttribute('paint-order', 'stroke');
+        badge.setAttribute('stroke-linejoin', 'round');
         badge.setAttribute('font-size', '17');
         badge.setAttribute('font-weight', '700');
         badge.textContent = sum;
