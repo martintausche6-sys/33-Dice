@@ -994,7 +994,7 @@ function renderBoard() {
     colTxt.setAttribute('y', 26);
     colTxt.setAttribute('text-anchor', 'middle');
     colTxt.setAttribute('fill', '#94a3b8');
-    colTxt.setAttribute('font-size', '15');
+    colTxt.setAttribute('font-size', '18');
     colTxt.setAttribute('font-weight', '700');
     colTxt.textContent = COLS[i];
     svg.appendChild(colTxt);
@@ -1004,7 +1004,7 @@ function renderBoard() {
     rowTxt.setAttribute('y', start + step * 0.5 + i * step + 5);
     rowTxt.setAttribute('text-anchor', 'middle');
     rowTxt.setAttribute('fill', '#94a3b8');
-    rowTxt.setAttribute('font-size', '15');
+    rowTxt.setAttribute('font-size', '18');
     rowTxt.setAttribute('font-weight', '700');
     rowTxt.textContent = ROWS[i];
     svg.appendChild(rowTxt);
@@ -1049,7 +1049,7 @@ function renderBoard() {
         badge.setAttribute('y', ny - diceSize / 2 - 4);
         badge.setAttribute('text-anchor', 'middle');
         badge.setAttribute('fill', sum >= 20 ? '#fbbf24' : '#86efac');
-        badge.setAttribute('font-size', '11');
+        badge.setAttribute('font-size', '14');
         badge.setAttribute('font-weight', '700');
         badge.textContent = sum;
         svg.appendChild(badge);
