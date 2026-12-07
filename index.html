@@ -277,15 +277,15 @@
       <button class="action-btn primary" id="btnNewGame" onclick="resetGame()">Nová hra</button>
     </div>
 
-    <div class="status-bar">
-      <div id="statusText">Na tahu: Modrý hráč</div>
-      <div id="turnCounter" style="color:var(--muted);font-size:13px;">Tah #1</div>
-    </div>
-
     <div class="board-wrap">
       <div class="board-grid-container">
         <svg id="boardSvg" viewBox="0 0 500 500"></svg>
       </div>
+    </div>
+
+    <div class="status-bar" style="margin-top:14px;margin-bottom:0;">
+      <div id="statusText">Na tahu: Modrý hráč</div>
+      <div id="turnCounter" style="color:var(--muted);font-size:13px;">Tah #1</div>
     </div>
   </div>
 
@@ -301,6 +301,14 @@
       <button class="nav-btn" id="btnNavEnd" onclick="goToMove(moveHistory.length)" title="Konec">&gt;|</button>
     </div>
     <div class="history-box" id="historyBox"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="winModal" onclick="if(event.target===this)closeWinModal()">
+  <div class="modal" style="max-width:420px;position:relative;text-align:center;">
+    <button onclick="closeWinModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
+    <h2 id="winModalTitle" style="margin-top:6px;margin-bottom:8px;"></h2>
+    <p id="winModalMessage" style="margin-bottom:4px;"></p>
   </div>
 </div>
 
@@ -546,6 +554,24 @@ function toggleSums() {
   renderBoard();
 }
 
+function openWinModal(winner) {
+  const modal = document.getElementById('winModal');
+  const titleEl = document.getElementById('winModalTitle');
+  const msgEl = document.getElementById('winModalMessage');
+  if (!modal || !titleEl || !msgEl) return;
+  const t = I18N[lang];
+  const isBlue = winner === 'blue';
+  titleEl.textContent = isBlue ? t.blue : t.red;
+  titleEl.style.color = isBlue ? 'var(--blue-light)' : 'var(--red-light)';
+  msgEl.textContent = isBlue ? t.winBlue : t.winRed;
+  modal.classList.add('open');
+}
+
+function closeWinModal() {
+  const modal = document.getElementById('winModal');
+  if (modal) modal.classList.remove('open');
+}
+
 function openRules() {
   document.getElementById('rulesModal').classList.add('open');
 }
@@ -580,6 +606,7 @@ function resetGame() {
   viewIndex = 0;
   gameOver = false;
   pendingBlackBoost = null;
+  closeWinModal();
   recordSnapshot();
 
   applyTranslations();
@@ -675,6 +702,7 @@ function finalizeTurnAfterMove() {
   const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
   if (nextMoves.length === 0) {
     gameOver = true;
+    openWinModal(turn);
   } else {
     turn = nextTurn;
   }
