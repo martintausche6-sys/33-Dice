@@ -1116,15 +1116,9 @@ function renderBoard() {
       if (showSums) {
         const sum = getNodeBlackSum(blackDice, r, c);
         const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        if (piece) {
-          badge.setAttribute('x', nx);
-          badge.setAttribute('y', ny + diceSize / 2 - 2);
-          badge.setAttribute('text-anchor', 'middle');
-        } else {
-          badge.setAttribute('x', nx);
-          badge.setAttribute('y', ny + 6);
-          badge.setAttribute('text-anchor', 'middle');
-        }
+        badge.setAttribute('x', nx + diceSize / 2 - 2);
+        badge.setAttribute('y', ny - diceSize / 2 + 13);
+        badge.setAttribute('text-anchor', 'end');
         badge.setAttribute('fill', '#facc15');
         badge.setAttribute('stroke', '#000000');
         badge.setAttribute('stroke-width', '2.5');
