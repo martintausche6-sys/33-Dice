@@ -1070,19 +1070,6 @@ function renderBoard() {
       const isSelected = selectedNode && selectedNode[0] === r && selectedNode[1] === c;
       const isTarget = validTargets.some(([tr, tc]) => tr === r && tc === c);
 
-      if (showSums) {
-        const sum = getNodeBlackSum(blackDice, r, c);
-        const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        badge.setAttribute('x', nx);
-        badge.setAttribute('y', ny - diceSize / 2 - 4);
-        badge.setAttribute('text-anchor', 'middle');
-        badge.setAttribute('fill', sum >= 20 ? '#fbbf24' : '#86efac');
-        badge.setAttribute('font-size', '14');
-        badge.setAttribute('font-weight', '700');
-        badge.textContent = sum;
-        svg.appendChild(badge);
-      }
-
       if (isTarget) {
         const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         ring.setAttribute('x', nx - diceSize / 2 - 3);
@@ -1124,6 +1111,25 @@ function renderBoard() {
         hit.style.cursor = isTarget ? 'pointer' : 'default';
         hit.onclick = () => handleNodeClick(r, c);
         svg.appendChild(hit);
+      }
+
+      if (showSums) {
+        const sum = getNodeBlackSum(blackDice, r, c);
+        const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        if (piece) {
+          badge.setAttribute('x', nx + diceSize / 2 - 3);
+          badge.setAttribute('y', ny - diceSize / 2 + 12);
+          badge.setAttribute('text-anchor', 'end');
+        } else {
+          badge.setAttribute('x', nx);
+          badge.setAttribute('y', ny + 5);
+          badge.setAttribute('text-anchor', 'middle');
+        }
+        badge.setAttribute('fill', sum >= 20 ? '#fbbf24' : '#86efac');
+        badge.setAttribute('font-size', '14');
+        badge.setAttribute('font-weight', '700');
+        badge.textContent = sum;
+        svg.appendChild(badge);
       }
     }
   }
