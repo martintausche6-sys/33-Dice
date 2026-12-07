@@ -1085,7 +1085,7 @@ function renderBoard() {
       const isSelected = selectedNode && selectedNode[0] === r && selectedNode[1] === c;
       const isTarget = validTargets.some(([tr, tc]) => tr === r && tc === c);
 
-      if (isTarget) {
+      if (isTarget && showMoves) {
         const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         ring.setAttribute('x', nx - diceSize / 2 - 3);
         ring.setAttribute('y', ny - diceSize / 2 - 3);
