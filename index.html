@@ -523,6 +523,7 @@ function applyTranslations() {
   updateToggleButtons();
   updateStatus();
   renderHistory();
+  renderBoard();
 }
 
 function setLang(newLang) {
@@ -1131,6 +1132,37 @@ function renderBoard() {
       }
     }
   }
+
+  const blueMovesCount = getAllLegalMoves(blackDice, nodes, 'blue').length;
+  const redMovesCount = getAllLegalMoves(blackDice, nodes, 'red').length;
+  const movesInfo = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  movesInfo.setAttribute('x', 250);
+  movesInfo.setAttribute('y', 488);
+  movesInfo.setAttribute('text-anchor', 'middle');
+  movesInfo.setAttribute('font-size', '16');
+  movesInfo.setAttribute('font-weight', '800');
+
+  const lblSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+  lblSpan.setAttribute('fill', '#94a3b8');
+  lblSpan.textContent = (lang === 'cs' ? 'Možné tahy: ' : 'Legal moves: ');
+  movesInfo.appendChild(lblSpan);
+
+  const blueSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+  blueSpan.setAttribute('fill', '#60a5fa');
+  blueSpan.textContent = `${I18N[lang].blue} ${blueMovesCount}`;
+  movesInfo.appendChild(blueSpan);
+
+  const sepSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+  sepSpan.setAttribute('fill', '#94a3b8');
+  sepSpan.textContent = '  |  ';
+  movesInfo.appendChild(sepSpan);
+
+  const redSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+  redSpan.setAttribute('fill', '#f87171');
+  redSpan.textContent = `${I18N[lang].red} ${redMovesCount}`;
+  movesInfo.appendChild(redSpan);
+
+  svg.appendChild(movesInfo);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
