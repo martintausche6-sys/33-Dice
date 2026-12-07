@@ -266,15 +266,15 @@
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 12px;
+    padding: 4px;
   }
   .fullscreen-stage.open {
     display: flex;
   }
   .fullscreen-board-box {
     position: relative;
-    width: min(94vw, 94vh);
-    height: min(94vw, 94vh);
+    width: min(98vw, 98vh);
+    height: min(98vw, 98vh);
     aspect-ratio: 1 / 1;
     background: var(--board-bg);
     border: 2px solid #2d5a45;
@@ -1154,33 +1154,36 @@ document.addEventListener('fullscreenchange', () => {
   }
 });
 
-function renderBoardToSvg(svg) {
+function renderBoardToSvg(svg, isFullscreen = false) {
   if (!svg) return;
   svg.innerHTML = '';
+  svg.setAttribute('viewBox', isFullscreen ? '45.5 45.5 409 409' : '0 0 500 500');
 
   const start = 70;
   const step = 90;
 
-  for (let i = 0; i < 4; i++) {
-    const colTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    colTxt.setAttribute('x', start + step * 0.5 + i * step);
-    colTxt.setAttribute('y', 28);
-    colTxt.setAttribute('text-anchor', 'middle');
-    colTxt.setAttribute('fill', '#94a3b8');
-    colTxt.setAttribute('font-size', '22');
-    colTxt.setAttribute('font-weight', '900');
-    colTxt.textContent = COLS[i];
-    svg.appendChild(colTxt);
+  if (!isFullscreen) {
+    for (let i = 0; i < 4; i++) {
+      const colTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      colTxt.setAttribute('x', start + step * 0.5 + i * step);
+      colTxt.setAttribute('y', 28);
+      colTxt.setAttribute('text-anchor', 'middle');
+      colTxt.setAttribute('fill', '#94a3b8');
+      colTxt.setAttribute('font-size', '22');
+      colTxt.setAttribute('font-weight', '900');
+      colTxt.textContent = COLS[i];
+      svg.appendChild(colTxt);
 
-    const rowTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    rowTxt.setAttribute('x', 24);
-    rowTxt.setAttribute('y', start + step * 0.5 + i * step + 7);
-    rowTxt.setAttribute('text-anchor', 'middle');
-    rowTxt.setAttribute('fill', '#94a3b8');
-    rowTxt.setAttribute('font-size', '22');
-    rowTxt.setAttribute('font-weight', '900');
-    rowTxt.textContent = ROWS[i];
-    svg.appendChild(rowTxt);
+      const rowTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      rowTxt.setAttribute('x', 24);
+      rowTxt.setAttribute('y', start + step * 0.5 + i * step + 7);
+      rowTxt.setAttribute('text-anchor', 'middle');
+      rowTxt.setAttribute('fill', '#94a3b8');
+      rowTxt.setAttribute('font-size', '22');
+      rowTxt.setAttribute('font-weight', '900');
+      rowTxt.textContent = ROWS[i];
+      svg.appendChild(rowTxt);
+    }
   }
 
   const diceSize = 45;
@@ -1312,9 +1315,9 @@ function renderBoardToSvg(svg) {
 }
 
 function renderBoard() {
-  renderBoardToSvg(document.getElementById('boardSvg'));
+  renderBoardToSvg(document.getElementById('boardSvg'), false);
   if (isBoardFullscreen) {
-    renderBoardToSvg(document.getElementById('fullscreenBoardSvg'));
+    renderBoardToSvg(document.getElementById('fullscreenBoardSvg'), true);
   }
 }
 
