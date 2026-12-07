@@ -275,6 +275,9 @@
 
       <button class="action-btn" id="btnRules" onclick="openRules()">Pravidla</button>
       <button class="action-btn primary" id="btnNewGame" onclick="resetGame()">Nová hra</button>
+      <div class="pill-group">
+        <button class="pill active-amber" id="btnToggleMoves" onclick="toggleMoves()">● Možné tahy</button>
+      </div>
     </div>
 
     <div class="board-wrap">
@@ -332,6 +335,7 @@ const I18N = {
     red: "Červená",
     orderLbl: "Pořadí:",
     sums: "Součty uzlů",
+    moves: "Možné tahy",
     rules: "Pravidla",
     newGame: "Nová hra",
     historyTitle: "Zápis partie (notace)",
@@ -358,6 +362,7 @@ const I18N = {
     red: "Red",
     orderLbl: "Turn:",
     sums: "Node Sums",
+    moves: "Legal Moves",
     rules: "Rules",
     newGame: "New Game",
     historyTitle: "Game Notation",
@@ -384,6 +389,7 @@ let mode = 'ai';
 let humanColor = 'blue';
 let humanOrder = 1;
 let showSums = true;
+let showMoves = true;
 
 let blackDice = [];
 let nodes = [];
@@ -495,6 +501,7 @@ function updateToggleButtons() {
   document.getElementById('btnOrder2').className = 'pill' + (humanOrder === 2 ? ' active-amber' : '');
 
   document.getElementById('btnToggleSums').className = 'pill' + (showSums ? ' active-amber' : '');
+  document.getElementById('btnToggleMoves').className = 'pill' + (showMoves ? ' active-amber' : '');
 
   const showAiOpts = mode === 'ai';
   document.getElementById('colorGroup').style.display = showAiOpts ? 'inline-flex' : 'none';
@@ -513,6 +520,7 @@ function applyTranslations() {
   document.getElementById('btnColorRed').textContent = t.red;
   document.getElementById('lblOrder').textContent = t.orderLbl;
   document.getElementById('btnToggleSums').textContent = (showSums ? '● ' : '○ ') + t.sums;
+  document.getElementById('btnToggleMoves').textContent = (showMoves ? '● ' : '○ ') + t.moves;
   document.getElementById('btnRules').textContent = t.rules;
   document.getElementById('btnNewGame').textContent = t.newGame;
   document.getElementById('uiHistoryTitle').textContent = t.historyTitle;
@@ -551,6 +559,12 @@ function setHumanOrder(order) {
 
 function toggleSums() {
   showSums = !showSums;
+  applyTranslations();
+  renderBoard();
+}
+
+function toggleMoves() {
+  showMoves = !showMoves;
   applyTranslations();
   renderBoard();
 }
@@ -1133,36 +1147,38 @@ function renderBoard() {
     }
   }
 
-  const blueMovesCount = getAllLegalMoves(blackDice, nodes, 'blue').length;
-  const redMovesCount = getAllLegalMoves(blackDice, nodes, 'red').length;
-  const movesInfo = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-  movesInfo.setAttribute('x', 250);
-  movesInfo.setAttribute('y', 488);
-  movesInfo.setAttribute('text-anchor', 'middle');
-  movesInfo.setAttribute('font-size', '16');
-  movesInfo.setAttribute('font-weight', '800');
+  if (showMoves) {
+    const blueMovesCount = getAllLegalMoves(blackDice, nodes, 'blue').length;
+    const redMovesCount = getAllLegalMoves(blackDice, nodes, 'red').length;
+    const movesInfo = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    movesInfo.setAttribute('x', 250);
+    movesInfo.setAttribute('y', 488);
+    movesInfo.setAttribute('text-anchor', 'middle');
+    movesInfo.setAttribute('font-size', '16');
+    movesInfo.setAttribute('font-weight', '800');
 
-  const lblSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-  lblSpan.setAttribute('fill', '#94a3b8');
-  lblSpan.textContent = (lang === 'cs' ? 'Možné tahy: ' : 'Legal moves: ');
-  movesInfo.appendChild(lblSpan);
+    const lblSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    lblSpan.setAttribute('fill', '#94a3b8');
+    lblSpan.textContent = (lang === 'cs' ? 'Možné tahy: ' : 'Legal moves: ');
+    movesInfo.appendChild(lblSpan);
 
-  const blueSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-  blueSpan.setAttribute('fill', '#60a5fa');
-  blueSpan.textContent = `${I18N[lang].blue} ${blueMovesCount}`;
-  movesInfo.appendChild(blueSpan);
+    const blueSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    blueSpan.setAttribute('fill', '#60a5fa');
+    blueSpan.textContent = `${I18N[lang].blue} ${blueMovesCount}`;
+    movesInfo.appendChild(blueSpan);
 
-  const sepSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-  sepSpan.setAttribute('fill', '#94a3b8');
-  sepSpan.textContent = '  |  ';
-  movesInfo.appendChild(sepSpan);
+    const sepSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    sepSpan.setAttribute('fill', '#94a3b8');
+    sepSpan.textContent = '  |  ';
+    movesInfo.appendChild(sepSpan);
 
-  const redSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-  redSpan.setAttribute('fill', '#f87171');
-  redSpan.textContent = `${I18N[lang].red} ${redMovesCount}`;
-  movesInfo.appendChild(redSpan);
+    const redSpan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    redSpan.setAttribute('fill', '#f87171');
+    redSpan.textContent = `${I18N[lang].red} ${redMovesCount}`;
+    movesInfo.appendChild(redSpan);
 
-  svg.appendChild(movesInfo);
+    svg.appendChild(movesInfo);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
