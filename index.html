@@ -447,7 +447,7 @@ const I18N = {
     emptyHistory: "Zatím nebyly zahrány žádné tahy.",
     viewingMove: "Prohlížení tahu #{n} / {total}",
     close: "Zavřít",
-    rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Kostky se dotýkají hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, C4, A2, C2. Červený na B3, D3, B1, D1. Všech 33 kostek začíná s hodnotou 1.</li><li><strong>Pohyb:</strong> A) Kostka hráče se přesune na libovolný volný uzel, který má aktuálně stejný součet 4 okolních černých kostek. Poté se otočí o jednu hodnotu výš. Z hodnoty 6 se znovu otočí na 1. B) Hodnoty 4 černých kostek, mezi kterými byla hráčova kostka, se musí navýšit o původní hodnotu přemístěné kostky. Přírůstek se může libovolně rozdělit mezi tyto 4 černé kostky (nejvýše však do hodnoty 6 na každé z nich).</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne nebo překročí (je přebytek) hodnotu 24 , všechny čtyři se otočí na 1.</li></ul><p><strong>Notace:</strong> Každý tah se zapisuje s pořadovým číslem ve tvaru <code>Číslo. Odkud/Kam (před-po) [HL, HP, DL, DP]</code>, kde hodnoty v hranaté závorce uvádějí nové hodnoty 4 černých kostek kolem výchozího uzlu v Z-pořadí (horní levá, horní pravá, dolní levá, dolní pravá). Pokud dojde k resetu součtu 24 na jedničky, přidá se na konec vykřičník <code>!</code> (např. <code>1. A4/B2 (1-2) [1,1,2,1]</code> nebo <code>35. B3/B4 (6-1) [1,1,1,1]!</code>).</p>"
+    rulesHtml: "<p><strong>Cíl hry:</strong> Zablokovat soupeře tak, aby na začátku svého tahu nemohl provést žádný platný pohyb.</p><ul><li><strong>Plocha:</strong> 25 černých kostek v mřížce 5×5 tvoří 16 vnitřních uzlů (sloupce A–D, řádky 4–1). Kostky se dotýkají hranami.</li><li><strong>Rozestavení:</strong> Modrý začíná na A4, C4, A2, C2. Červený na B3, D3, B1, D1. Všech 33 kostek začíná s hodnotou 1.</li><li><strong>Pohyb:</strong> A) Kostka hráče se přesune na libovolný volný uzel, který má aktuálně stejný součet 4 okolních černých kostek. Poté se otočí o jednu hodnotu výš. Z hodnoty 6 se znovu otočí na 1. B) Hodnoty 4 černých kostek, mezi kterými byla hráčova kostka, se musí navýšit o původní hodnotu přemístěné kostky. Přírůstek se může libovolně rozdělit mezi tyto 4 černé kostky (nejvýše však do hodnoty 6 na každé z nich).</li><li><strong>Reset 24:</strong> Pokud součet čtyř černých kostek kolem některého uzlu dosáhne nebo překročí (je přebytek) hodnotu 24 , všechny čtyři se otočí na 1.</li></ul><p><strong>Notace:</strong> Každý tah se zapisuje s pořadovým číslem ve tvaru <code>Číslo. Odkud/Kam (před-po) [HL, HP, DL, DP]</code>, kde hodnoty v hranaté závorce uvádějí nové hodnoty 4 černých kostek kolem výchozího uzlu v Z-pořadí (horní levá, horní pravá, dolní levá, dolní pravá). Pokud dojde k resetu součtu 24 na jedničky, přidá se na konec vykřičník <code>!</code> (např. <code>1. A4/B2 (1-2) [1,1,2,1]</code> nebo <code>35. B3/B4 (6-1) [1,1,1,1]!</code>). Pokud nastane reset vedlejšího uzlu či uzlů, přidá se za hranatou závorku pozice středu uzlu (uzlů) a za ní se napíše také vykřičník (např. <code>32. A1/C3 (5-6) [4,6,5,4] B/2!</code> nebo <code>36. B4/B1 (6-1) [1,1,1,1]! A/4,C/4!</code>).</p>"
   },
   en: {
     title: "33 Dice",
@@ -474,7 +474,7 @@ const I18N = {
     emptyHistory: "No moves played yet.",
     viewingMove: "Viewing move #{n} / {total}",
     close: "Close",
-    rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). Dice touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, C4, A2, C2. Red starts on B3, D3, B1, D1. All 33 dice start at value 1.</li><li><strong>Move:</strong> A) A player's die moves to any empty node that currently has the same sum of its 4 surrounding black dice, then rotates one value higher (from 6 back to 1). B) The values of the 4 black dice surrounding the origin node must increase by the original value of the moved die. This increment can be distributed freely among those 4 black dice (up to a maximum of 6 on each).</li><li><strong>Reset 24:</strong> Whenever the sum of the 4 black dice around any node reaches or exceeds (there is a surplus over) 24, all 4 rotate to 1.</li></ul><p><strong>Notation:</strong> Each move is recorded with its sequence number as <code>#. From/To (before-after) [TL, TR, BL, BR]</code>, where the bracketed values show the new values of the 4 black dice around the origin node in Z-order (top-left, top-right, bottom-left, bottom-right). If a reset of 24 to ones occurs, an exclamation mark <code>!</code> is appended (e.g., <code>1. A4/B2 (1-2) [1,1,2,1]</code> or <code>35. B3/B4 (6-1) [1,1,1,1]!</code>).</p>"
+    rulesHtml: "<p><strong>Objective:</strong> Block your opponent so they have no legal move at the start of their turn.</p><ul><li><strong>Board:</strong> 25 black dice in a 5×5 grid create 16 inner nodes (columns A–D, rows 4–1). Dice touch edge-to-edge.</li><li><strong>Setup:</strong> Blue starts on A4, C4, A2, C2. Red starts on B3, D3, B1, D1. All 33 dice start at value 1.</li><li><strong>Move:</strong> A) A player's die moves to any empty node that currently has the same sum of its 4 surrounding black dice, then rotates one value higher (from 6 back to 1). B) The values of the 4 black dice surrounding the origin node must increase by the original value of the moved die. This increment can be distributed freely among those 4 black dice (up to a maximum of 6 on each).</li><li><strong>Reset 24:</strong> Whenever the sum of the 4 black dice around any node reaches or exceeds (there is a surplus over) 24, all 4 rotate to 1.</li></ul><p><strong>Notation:</strong> Each move is recorded with its sequence number as <code>#. From/To (before-after) [TL, TR, BL, BR]</code>, where the bracketed values show the new values of the 4 black dice around the origin node in Z-order (top-left, top-right, bottom-left, bottom-right). If a reset of 24 to ones occurs, an exclamation mark <code>!</code> is appended (e.g., <code>1. A4/B2 (1-2) [1,1,2,1]</code> or <code>35. B3/B4 (6-1) [1,1,1,1]!</code>). If a reset of a secondary node or nodes occurs, the position of the node center (or centers) is added after the square bracket followed by an exclamation mark (e.g., <code>32. A1/C3 (5-6) [4,6,5,4] B/2!</code> or <code>36. B4/B1 (6-1) [1,1,1,1]! A/4,C/4!</code>).</p>"
   }
 };
 
@@ -758,19 +758,36 @@ function getAllLegalMoves(bGrid, nGrid, player) {
   return all;
 }
 
-function checkAndApplyReset24(bCopy) {
-  let resetTriggered = false;
+function checkAndApplyReset24(bCopy, origin = null) {
+  let originReset = false;
+  const secondaryResets = [];
   for (let nr = 0; nr < 4; nr++) {
     for (let nc = 0; nc < 4; nc++) {
-      if (getNodeBlackSum(bCopy, nr, nc) === 24) {
-        resetTriggered = true;
+      if (getNodeBlackSum(bCopy, nr, nc) >= 24) {
         for (const [br, bc] of getSurroundBlackCoords(nr, nc)) {
           bCopy[br][bc] = 1;
+        }
+        if (origin && origin[0] === nr && origin[1] === nc) {
+          originReset = true;
+        } else {
+          secondaryResets.push(`${COLS[nc]}/${ROWS[nr]}`);
         }
       }
     }
   }
-  return resetTriggered;
+  return {
+    resetTriggered: originReset || secondaryResets.length > 0,
+    originReset,
+    secondaryResets
+  };
+}
+
+function formatResetSuffix(resetInfo) {
+  let suffix = resetInfo.originReset ? '!' : '';
+  if (resetInfo.secondaryResets.length > 0) {
+    suffix += ` ${resetInfo.secondaryResets.join(',')}!`;
+  }
+  return suffix;
 }
 
 function applyMoveState(bGrid, nGrid, move) {
@@ -805,11 +822,11 @@ function applyMoveState(bGrid, nGrid, move) {
   nCopy[fr][fc] = null;
   nCopy[tr][tc] = { owner: piece.owner, val: newVal };
 
-  const resetTriggered = checkAndApplyReset24(bCopy);
+  const resetInfo = checkAndApplyReset24(bCopy, [fr, fc]);
   const zVals = getSurroundBlackCoords(fr, fc).map(([br, bc]) => bCopy[br][bc]).join(',');
-  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal}) [${zVals}]${resetTriggered ? '!' : ''}`;
+  const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${oldVal}-${newVal}) [${zVals}]${formatResetSuffix(resetInfo)}`;
 
-  return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered, player: piece.owner };
+  return { bGrid: bCopy, nGrid: nCopy, notation, resetTriggered: resetInfo.resetTriggered, player: piece.owner };
 }
 
 function finalizeTurnAfterMove() {
@@ -920,17 +937,17 @@ function handleBlackDieClick(r, c) {
     pendingBlackBoost.remaining -= 1;
 
     if (pendingBlackBoost.remaining === 0) {
-      const resetTriggered = checkAndApplyReset24(blackDice);
       const [fr, fc] = pendingBlackBoost.from;
       const [tr, tc] = pendingBlackBoost.to;
+      const resetInfo = checkAndApplyReset24(blackDice, [fr, fc]);
       const zVals = getSurroundBlackCoords(fr, fc).map(([br, bc]) => blackDice[br][bc]).join(',');
-      const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${pendingBlackBoost.oldVal}-${pendingBlackBoost.newVal}) [${zVals}]${resetTriggered ? '!' : ''}`;
+      const notation = `${nodeName(fr, fc)}/${nodeName(tr, tc)} (${pendingBlackBoost.oldVal}-${pendingBlackBoost.newVal}) [${zVals}]${formatResetSuffix(resetInfo)}`;
       const moveNum = moveHistory.length + 1;
       moveHistory.push({
         num: moveNum,
         player: pendingBlackBoost.player,
         text: `${moveNum}. ${notation}`,
-        reset: resetTriggered
+        reset: resetInfo.resetTriggered
       });
       pendingBlackBoost = null;
       finalizeTurnAfterMove();
