@@ -761,18 +761,22 @@ function getAllLegalMoves(bGrid, nGrid, player) {
 function checkAndApplyReset24(bCopy, origin = null) {
   let originReset = false;
   const secondaryResets = [];
+  const nodesToReset = [];
   for (let nr = 0; nr < 4; nr++) {
     for (let nc = 0; nc < 4; nc++) {
       if (getNodeBlackSum(bCopy, nr, nc) >= 24) {
-        for (const [br, bc] of getSurroundBlackCoords(nr, nc)) {
-          bCopy[br][bc] = 1;
-        }
-        if (origin && origin[0] === nr && origin[1] === nc) {
-          originReset = true;
-        } else {
-          secondaryResets.push(`${COLS[nc]}/${ROWS[nr]}`);
-        }
+        nodesToReset.push([nr, nc]);
       }
+    }
+  }
+  for (const [nr, nc] of nodesToReset) {
+    for (const [br, bc] of getSurroundBlackCoords(nr, nc)) {
+      bCopy[br][bc] = 1;
+    }
+    if (origin && origin[0] === nr && origin[1] === nc) {
+      originReset = true;
+    } else {
+      secondaryResets.push(`${COLS[nc]}/${ROWS[nr]}`);
     }
   }
   return {
