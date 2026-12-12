@@ -116,9 +116,16 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
   }
   .action-btn:hover { filter: brightness(1.12); }
   .action-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .action-btn.hint-holding { background: var(--amber); border-color: var(--amber); color: #fff; }
 
   .status-bar {
     background: var(--panel-2);
@@ -358,6 +365,18 @@
 
       <button class="action-btn" id="btnRules" onclick="openRules()">Pravidla</button>
       <button class="action-btn primary" id="btnNewGame" onclick="resetGame()">Nová hra</button>
+      <button class="action-btn" id="btnHint"
+        onpointerdown="startHintPreview(event)"
+        onpointerup="stopHintPreview()"
+        onpointerleave="stopHintPreview()"
+        onpointercancel="stopHintPreview()"
+        oncontextmenu="event.preventDefault()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span id="lblHint">Nápověda</span>
+      </button>
       <div class="pill-group">
         <button class="pill active-amber" id="btnToggleMoves" onclick="toggleMoves()">● Možné tahy</button>
       </div>
@@ -444,6 +463,8 @@ const I18N = {
     moves: "Možné tahy",
     rules: "Pravidla",
     newGame: "Nová hra",
+    hint: "Nápověda",
+    hintActive: "Nápověda AI 6-ply",
     historyTitle: "Zápis partie (notace)",
     copy: "Kopírovat",
     copied: "Zkopírováno!",
@@ -471,6 +492,8 @@ const I18N = {
     moves: "Legal Moves",
     rules: "Rules",
     newGame: "New Game",
+    hint: "Hint",
+    hintActive: "AI 6-ply Preview",
     historyTitle: "Game Notation",
     copy: "Copy",
     copied: "Copied!",
@@ -583,6 +606,41 @@ let viewIndex = 0;
 let gameOver = false;
 let aiTimer = null;
 let pendingBlackBoost = null;
+let hintPreviewState = null;
+
+function startHintPreview(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (hintPreviewState) return;
+  if (gameOver || isAiTurn() || pendingBlackBoost) return;
+  const moves = getAllLegalMoves(blackDice, nodes, turn);
+  if (moves.length === 0) return;
+
+  const bestMove = chooseBestAiMove(moves, turn, 6);
+  const sim = applyMoveState(blackDice, nodes, bestMove);
+
+  hintPreviewState = {
+    blackDice: sim.bGrid,
+    nodes: sim.nGrid,
+    move: bestMove,
+    notation: sim.notation
+  };
+  const btn = document.getElementById('btnHint');
+  if (btn) btn.classList.add('hint-holding');
+  updateStatus();
+  renderBoard();
+}
+
+function stopHintPreview() {
+  if (!hintPreviewState) return;
+  hintPreviewState = null;
+  const btn = document.getElementById('btnHint');
+  if (btn) btn.classList.remove('hint-holding');
+  updateStatus();
+  renderBoard();
+}
+
+window.addEventListener('pointerup', stopHintPreview);
+window.addEventListener('blur', stopHintPreview);
 
 function cloneGrid(g) {
   return g.map(row => [...row]);
@@ -608,6 +666,7 @@ function isViewingPast() {
 
 function goToMove(idx) {
   if (pendingBlackBoost) return;
+  stopHintPreview();
   if (idx < 0) idx = 0;
   if (idx >= stateSnapshots.length) idx = stateSnapshots.length - 1;
   if (aiTimer) {
@@ -711,6 +770,8 @@ function applyTranslations() {
   document.getElementById('btnToggleMoves').textContent = (showMoves ? '● ' : '○ ') + t.moves;
   document.getElementById('btnRules').textContent = t.rules;
   document.getElementById('btnNewGame').textContent = t.newGame;
+  const lblHint = document.getElementById('lblHint');
+  if (lblHint) lblHint.textContent = t.hint;
   document.getElementById('uiHistoryTitle').textContent = t.historyTitle;
   document.getElementById('btnCopyNotation').textContent = t.copy;
   document.getElementById('rulesHeading').textContent = t.rules + ' – ' + t.title;
@@ -795,6 +856,7 @@ function closeRules() {
 }
 
 function resetGame() {
+  stopHintPreview();
   if (aiTimer) {
     clearTimeout(aiTimer);
     aiTimer = null;
@@ -959,6 +1021,7 @@ function getSurroundingBlackForOrigin(fr, fc) {
 
 function executeMove(move) {
   if (gameOver) return;
+  stopHintPreview();
   if (isViewingPast()) {
     moveHistory = moveHistory.slice(0, viewIndex);
     stateSnapshots = stateSnapshots.slice(0, viewIndex + 1);
@@ -1018,7 +1081,7 @@ function executeMove(move) {
 }
 
 function handleBlackDieClick(r, c) {
-  if (gameOver || isAiTurn()) return;
+  if (gameOver || isAiTurn() || hintPreviewState) return;
 
   if (pendingBlackBoost) {
     const isCand = pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c);
@@ -1315,7 +1378,7 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth) {
 }
 
 function handleNodeClick(r, c) {
-  if (gameOver || isAiTurn() || pendingBlackBoost) return;
+  if (gameOver || isAiTurn() || pendingBlackBoost || hintPreviewState) return;
   const piece = nodes[r][c];
 
   if (piece && piece.owner === turn) {
@@ -1349,6 +1412,11 @@ function updateStatus(thinking = false, selectingBoost = false) {
     counterEl.textContent = t.viewingMove.replace('{n}', viewIndex).replace('{total}', moveHistory.length);
   } else {
     counterEl.textContent = t.movePrefix + (moveHistory.length + 1);
+  }
+
+  if (hintPreviewState) {
+    statusEl.innerHTML = `<span class="status-dot" style="background:#f59e0b;"></span>${t.hintActive}: ${hintPreviewState.notation}`;
+    return;
   }
 
   if (selectingBoost && pendingBlackBoost) {
@@ -1465,6 +1533,9 @@ function renderBoardToSvg(svg, isFullscreen = false) {
   svg.innerHTML = '';
   svg.setAttribute('viewBox', isFullscreen ? '45.5 45.5 409 409' : '0 0 500 500');
 
+  const displayBlackDice = hintPreviewState ? hintPreviewState.blackDice : blackDice;
+  const displayNodes = hintPreviewState ? hintPreviewState.nodes : nodes;
+
   const start = 70;
   const step = 90;
 
@@ -1498,7 +1569,8 @@ function renderBoardToSvg(svg, isFullscreen = false) {
       const cx = start + c * step;
       const cy = start + r * step;
 
-      const isBoostCand = pendingBlackBoost && pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c) && blackDice[r][c] < 6;
+      const isBoostCand = !hintPreviewState && pendingBlackBoost && pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c) && displayBlackDice[r][c] < 6;
+      const isHintChangedBlack = hintPreviewState && displayBlackDice[r][c] !== blackDice[r][c];
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       rect.setAttribute('x', cx - diceSize / 2);
       rect.setAttribute('y', cy - diceSize / 2);
@@ -1506,13 +1578,13 @@ function renderBoardToSvg(svg, isFullscreen = false) {
       rect.setAttribute('height', diceSize);
       rect.setAttribute('rx', 10);
       rect.setAttribute('fill', '#111827');
-      rect.setAttribute('stroke', isBoostCand ? '#facc15' : '#475569');
-      rect.setAttribute('stroke-width', isBoostCand ? '3' : '2');
+      rect.setAttribute('stroke', (isBoostCand || isHintChangedBlack) ? '#facc15' : '#475569');
+      rect.setAttribute('stroke-width', (isBoostCand || isHintChangedBlack) ? '3' : '2');
       rect.style.cursor = isBoostCand ? 'pointer' : 'default';
       rect.onclick = () => handleBlackDieClick(r, c);
       svg.appendChild(rect);
 
-      drawDiePips(svg, cx, cy, diceSize, blackDice[r][c], '#e2e8f0');
+      drawDiePips(svg, cx, cy, diceSize, displayBlackDice[r][c], '#e2e8f0');
     }
   }
 
@@ -1520,9 +1592,25 @@ function renderBoardToSvg(svg, isFullscreen = false) {
     for (let c = 0; c < 4; c++) {
       const nx = start + step * 0.5 + c * step;
       const ny = start + step * 0.5 + r * step;
-      const piece = nodes[r][c];
-      const isSelected = selectedNode && selectedNode[0] === r && selectedNode[1] === c;
-      const isTarget = validTargets.some(([tr, tc]) => tr === r && tc === c);
+      const piece = displayNodes[r][c];
+      const isSelected = !hintPreviewState && selectedNode && selectedNode[0] === r && selectedNode[1] === c;
+      const isTarget = !hintPreviewState && validTargets.some(([tr, tc]) => tr === r && tc === c);
+      const isHintOrigin = hintPreviewState && hintPreviewState.move.from[0] === r && hintPreviewState.move.from[1] === c;
+      const isHintDest = hintPreviewState && hintPreviewState.move.to[0] === r && hintPreviewState.move.to[1] === c;
+
+      if (isHintOrigin) {
+        const originRing = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        originRing.setAttribute('x', nx - diceSize / 2 + 2);
+        originRing.setAttribute('y', ny - diceSize / 2 + 2);
+        originRing.setAttribute('width', diceSize - 4);
+        originRing.setAttribute('height', diceSize - 4);
+        originRing.setAttribute('rx', 10);
+        originRing.setAttribute('fill', 'rgba(250, 204, 21, 0.14)');
+        originRing.setAttribute('stroke', '#facc15');
+        originRing.setAttribute('stroke-width', '2');
+        originRing.setAttribute('stroke-dasharray', '4 3');
+        svg.appendChild(originRing);
+      }
 
       if (isTarget && showMoves) {
         const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1547,8 +1635,8 @@ function renderBoardToSvg(svg, isFullscreen = false) {
         rect.setAttribute('height', diceSize);
         rect.setAttribute('rx', 10);
         rect.setAttribute('fill', piece.owner === 'blue' ? '#2563eb' : '#dc2626');
-        rect.setAttribute('stroke', isSelected ? '#facc15' : '#ffffff');
-        rect.setAttribute('stroke-width', isSelected ? '3.5' : '2');
+        rect.setAttribute('stroke', (isSelected || isHintDest) ? '#facc15' : '#ffffff');
+        rect.setAttribute('stroke-width', (isSelected || isHintDest) ? '3.5' : '2');
         rect.style.cursor = 'pointer';
         rect.onclick = () => handleNodeClick(r, c);
         svg.appendChild(rect);
@@ -1568,7 +1656,7 @@ function renderBoardToSvg(svg, isFullscreen = false) {
       }
 
       if (showSums) {
-        const sum = getNodeBlackSum(blackDice, r, c);
+        const sum = getNodeBlackSum(displayBlackDice, r, c);
         const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         badge.setAttribute('x', nx + diceSize / 2 - 2);
         badge.setAttribute('y', ny - diceSize / 2 + 13);
@@ -1587,8 +1675,8 @@ function renderBoardToSvg(svg, isFullscreen = false) {
   }
 
   if (showMoves) {
-    const blueMovesCount = getAllLegalMoves(blackDice, nodes, 'blue').length;
-    const redMovesCount = getAllLegalMoves(blackDice, nodes, 'red').length;
+    const blueMovesCount = getAllLegalMoves(displayBlackDice, displayNodes, 'blue').length;
+    const redMovesCount = getAllLegalMoves(displayBlackDice, displayNodes, 'red').length;
     const movesInfo = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     movesInfo.setAttribute('x', 250);
     movesInfo.setAttribute('y', 488);
