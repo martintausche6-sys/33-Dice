@@ -313,6 +313,63 @@
     background: var(--panel-2);
     border-color: var(--blue-light);
   }
+
+  .online-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .online-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .online-code-display {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 8px;
+    text-align: center;
+    padding: 10px 14px;
+    background: #0e1628;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--blue-light);
+    margin: 10px 0;
+  }
+  .online-input {
+    width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    text-align: center;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0e1628;
+    color: var(--text);
+    margin: 10px 0;
+  }
+  .online-msg {
+    font-size: 13px;
+    color: #fbbf24;
+    min-height: 20px;
+    margin-bottom: 8px;
+  }
+  .online-badge {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(5, 150, 105, 0.2);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+    font-weight: 700;
+  }
+
 </style>
 </head>
 <body>
@@ -365,6 +422,7 @@
 
       <button class="action-btn" id="btnRules" onclick="openRules()">Pravidla</button>
       <button class="action-btn primary" id="btnNewGame" onclick="resetGame()">Nová hra</button>
+      <button class="action-btn" id="btnOnline" onclick="openOnlineModal()">Online</button>
       <button class="action-btn" id="btnHint" onclick="triggerHintPreview()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -434,6 +492,34 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="onlineModal" onclick="if(event.target===this)closeOnlineModal()">
+  <div class="modal" style="max-width:480px;position:relative;">
+    <button onclick="closeOnlineModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
+    <h2 id="onlineModalTitle">Online propojení (4místný kód)</h2>
+    <div class="online-tabs">
+      <button class="action-btn primary" id="tabOnlineCreate" style="justify-content:center;" onclick="switchOnlineTab('create')">Vytvořit kód</button>
+      <button class="action-btn" id="tabOnlineJoin" style="justify-content:center;" onclick="switchOnlineTab('join')">Přijmout kód</button>
+    </div>
+
+    <div id="onlineCreatePanel" class="online-box">
+      <div style="font-size:13px;color:var(--muted);" id="onlineCreateDesc">Automaticky vygenerovaný volný 4místný kód pro druhého hráče (platí nastavení zakladatele):</div>
+      <div class="online-code-display" id="onlineGeneratedCode">----</div>
+      <div class="online-msg" id="onlineCreateStatus"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="action-btn primary" id="btnGenerateNewCode" onclick="prepareOnlineHostRoom(true)">Nový volný kód</button>
+        <button class="action-btn" id="btnLeaveOnlineRoom" onclick="leaveOnlineGame(true)" style="display:none;">Ukončit online hru</button>
+      </div>
+    </div>
+
+    <div id="onlineJoinPanel" class="online-box" style="display:none;">
+      <div style="font-size:13px;color:var(--muted);" id="onlineJoinDesc">Zadejte 4místný kód přijatý od zakladatele hry:</div>
+      <input type="text" inputmode="numeric" maxlength="4" class="online-input" id="onlineJoinInput" placeholder="0000" />
+      <div class="online-msg" id="onlineJoinStatus"></div>
+      <button class="action-btn primary" id="btnJoinOnlineRoom" onclick="joinOnlineRoomByCode()">Připojit se ke hře</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="rulesModal" onclick="if(event.target===this)closeRules()">
   <div class="modal">
     <h2 id="rulesHeading">Pravidla hry 33 Dice</h2>
@@ -442,6 +528,8 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const I18N = {
   cs: {
@@ -1042,8 +1130,10 @@ function applyMoveState(bGrid, nGrid, move) {
 function finalizeTurnAfterMove() {
   const nextTurn = turn === 'blue' ? 'red' : 'blue';
   const nextMoves = getAllLegalMoves(blackDice, nodes, nextTurn);
+  let winner = null;
   if (nextMoves.length === 0) {
     gameOver = true;
+    winner = turn;
     aiBrain.gamesTrained = (aiBrain.gamesTrained || 8674) + 1;
     saveAiBrain(aiBrain);
     openWinModal(turn);
@@ -1055,6 +1145,10 @@ function finalizeTurnAfterMove() {
   updateStatus();
   renderHistory();
   renderBoard();
+
+  if (onlineState.active && !onlineState.applyingRemote) {
+    syncOnlineMoveToCloud(winner);
+  }
 
   if (!gameOver) {
     scheduleAiIfNeeded();
@@ -1174,6 +1268,7 @@ function handleBlackDieClick(r, c) {
 }
 
 function isAiTurn() {
+  if (onlineState.active) return false;
   return mode === 'ai' && !gameOver && turn !== humanColor;
 }
 
@@ -1435,6 +1530,12 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
 
 function handleNodeClick(r, c) {
   if (gameOver || isAiTurn() || pendingBlackBoost || hintPreviewState || hintSearching) return;
+  if (onlineState.active) {
+    if (onlineState.status !== 'active') return;
+    if (onlineState.myColor && turn !== onlineState.myColor) return;
+    const pCheck = nodes[r][c];
+    if (pCheck && pCheck.owner !== onlineState.myColor) return;
+  }
   const piece = nodes[r][c];
 
   if (piece && piece.owner === turn) {
@@ -1776,8 +1877,583 @@ function renderBoard() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+
+// ============================================================================
+// ONLINE MULTIPLAYER (4-digit code + Firebase Realtime Database on GitHub Pages)
+// ============================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+const ONLINE_SESSION_KEY = '33dice_online_session_v1';
+const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
+
+let onlineDb = null;
+let onlineRoomRef = null;
+let onlineRoomListener = null;
+let onlineInactivityTimer = null;
+
+let onlineState = {
+  active: false,
+  code: null,
+  role: null,        // 'host' | 'guest'
+  myColor: null,     // 'blue' | 'red'
+  playerId: null,
+  status: 'idle',    // 'idle' | 'waiting' | 'active' | 'finished' | 'timeout'
+  lastActivityAt: 0,
+  turnStartedAt: 0,
+  applyingRemote: false,
+  pendingCodeCandidate: null
+};
+
+function isFirebaseConfigured() {
+  return Boolean(FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.apiKey);
+}
+
+function getFirebaseDb() {
+  if (onlineDb) return onlineDb;
+  if (!isFirebaseConfigured() || typeof firebase === 'undefined') return null;
+  if (!firebase.apps || firebase.apps.length === 0) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+  }
+  onlineDb = firebase.database();
+  return onlineDb;
+}
+
+function saveOnlineSession(sessionObj) {
+  try {
+    if (sessionObj) {
+      localStorage.setItem(ONLINE_SESSION_KEY, JSON.stringify(sessionObj));
+    } else {
+      localStorage.removeItem(ONLINE_SESSION_KEY);
+    }
+  } catch (e) {}
+}
+
+function loadOnlineSession() {
+  try {
+    const raw = localStorage.getItem(ONLINE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.code && parsed.role) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+function formatCode4(num) {
+  return String(Math.abs(Number(num) || 0) % 10000).padStart(4, '0');
+}
+
+function getHostSettingsSnapshot() {
+  return {
+    mode: 'pvp',
+    aiDepth,
+    humanColor,
+    humanOrder,
+    showSums,
+    showMoves
+  };
+}
+
+function applyHostSettings(settings) {
+  if (!settings) return;
+  if (typeof settings.aiDepth === 'number') aiDepth = settings.aiDepth;
+  if (settings.humanColor === 'blue' || settings.humanColor === 'red') humanColor = settings.humanColor;
+  if (settings.humanOrder === 1 || settings.humanOrder === 2) humanOrder = settings.humanOrder;
+  if (typeof settings.showSums === 'boolean') showSums = settings.showSums;
+  if (typeof settings.showMoves === 'boolean') showMoves = settings.showMoves;
+  updateToggleButtons();
+}
+
+function isRoomExpiredByInactivity(roomData, now = Date.now()) {
+  if (!roomData) return false;
+  if (roomData.status === 'finished' || roomData.status === 'timeout') return true;
+  const lastAct = Number(roomData.lastActivityAt || roomData.createdAt || 0);
+  const turnStart = Number(roomData.turnStartedAt || lastAct || 0);
+  if (lastAct > 0 && (now - lastAct) >= INACTIVITY_LIMIT_MS) return true;
+  if (roomData.status === 'active' && turnStart > 0 && (now - turnStart) >= INACTIVITY_LIMIT_MS) return true;
+  return false;
+}
+
+async function releaseExpiredRoomIfNeeded(code, roomData) {
+  const db = getFirebaseDb();
+  if (!db || !roomData) return;
+  const now = Date.now();
+  const lastAct = Number(roomData.lastActivityAt || roomData.createdAt || 0);
+  const turnStart = Number(roomData.turnStartedAt || lastAct || 0);
+  const bothInactive = lastAct > 0 && (now - lastAct) >= INACTIVITY_LIMIT_MS;
+  const activePlayerInactive = roomData.status === 'active' && turnStart > 0 && (now - turnStart) >= INACTIVITY_LIMIT_MS;
+
+  if (bothInactive || activePlayerInactive) {
+    const winner = activePlayerInactive && !bothInactive
+      ? (roomData.turn === 'blue' ? 'red' : 'blue')
+      : null;
+    await db.ref(`rooms/${code}`).update({
+      status: 'timeout',
+      gameOver: true,
+      winner,
+      codeReleased: true,
+      timedOutAt: now
+    });
+    roomData.status = 'timeout';
+    roomData.gameOver = true;
+    roomData.winner = winner;
+    roomData.codeReleased = true;
+  }
+}
+
+function isCodeCurrentlyBlocked(roomData) {
+  if (!roomData) return false;
+  if (roomData.codeReleased) return false;
+  if (roomData.status === 'finished' || roomData.status === 'timeout') return false;
+  if (isRoomExpiredByInactivity(roomData)) return false;
+  return roomData.status === 'waiting' || roomData.status === 'active';
+}
+
+async function generateUnused4DigitCode() {
+  const db = getFirebaseDb();
+  if (!db) {
+    return formatCode4(Math.floor(Math.random() * 10000));
+  }
+  for (let attempt = 0; attempt < 250; attempt++) {
+    const candidate = formatCode4(Math.floor(Math.random() * 10000));
+    const snap = await db.ref(`rooms/${candidate}`).get();
+    const data = snap.val();
+    if (!data) return candidate;
+    if (isRoomExpiredByInactivity(data)) {
+      await releaseExpiredRoomIfNeeded(candidate, data);
+      return candidate;
+    }
+    if (!isCodeCurrentlyBlocked(data)) {
+      return candidate;
+    }
+  }
+  // Fallback scan 0000..9999
+  for (let n = 0; n < 10000; n++) {
+    const candidate = formatCode4(n);
+    const snap = await db.ref(`rooms/${candidate}`).get();
+    const data = snap.val();
+    if (!data || !isCodeCurrentlyBlocked(data)) {
+      return candidate;
+    }
+  }
+  return formatCode4(Math.floor(Math.random() * 10000));
+}
+
+function openOnlineModal() {
+  document.getElementById('onlineModal').classList.add('open');
+  if (!isFirebaseConfigured()) {
+    document.getElementById('onlineCreateStatus').textContent =
+      lang === 'cs'
+        ? 'Doplňte konfiguraci FIREBASE_CONFIG v kódu pro aktivaci online propojení.'
+        : 'Add FIREBASE_CONFIG in code to enable online multiplayer.';
+    return;
+  }
+  switchOnlineTab('create');
+  prepareOnlineHostRoom(false);
+}
+
+function closeOnlineModal() {
+  const m = document.getElementById('onlineModal');
+  if (m) m.classList.remove('open');
+}
+
+function switchOnlineTab(tab) {
+  const isCreate = tab === 'create';
+  document.getElementById('tabOnlineCreate').className = 'action-btn' + (isCreate ? ' primary' : '');
+  document.getElementById('tabOnlineJoin').className = 'action-btn' + (!isCreate ? ' primary' : '');
+  document.getElementById('onlineCreatePanel').style.display = isCreate ? 'block' : 'none';
+  document.getElementById('onlineJoinPanel').style.display = isCreate ? 'none' : 'block';
+  document.getElementById('onlineJoinStatus').textContent = '';
+}
+
+async function prepareOnlineHostRoom(forceNew = true) {
+  const codeEl = document.getElementById('onlineGeneratedCode');
+  const statusEl = document.getElementById('onlineCreateStatus');
+  const leaveBtn = document.getElementById('btnLeaveOnlineRoom');
+  if (!isFirebaseConfigured()) {
+    codeEl.textContent = '----';
+    return;
+  }
+  const db = getFirebaseDb();
+  if (!db) return;
+
+  if (!forceNew && onlineState.active && onlineState.role === 'host' && onlineState.code) {
+    codeEl.textContent = onlineState.code;
+    statusEl.textContent = onlineState.status === 'waiting'
+      ? (lang === 'cs' ? 'Čekání na druhého hráče...' : 'Waiting for second player...')
+      : (lang === 'cs' ? 'Hra je aktivní.' : 'Game is active.');
+    if (leaveBtn) leaveBtn.style.display = 'inline-flex';
+    return;
+  }
+
+  statusEl.textContent = lang === 'cs' ? 'Generuji volný 4místný kód...' : 'Generating unused 4-digit code...';
+  const code = await generateUnused4DigitCode();
+  const now = Date.now();
+  const playerId = 'host_' + Math.random().toString(36).slice(2, 10);
+
+  // Start fresh board with host settings
   resetGame();
+  const hostSettings = getHostSettingsSnapshot();
+  const roomPayload = {
+    code,
+    status: 'waiting',
+    codeReleased: false,
+    createdAt: now,
+    lastActivityAt: now,
+    turnStartedAt: now,
+    hostId: playerId,
+    guestId: null,
+    hostColor: 'blue',
+    guestColor: 'red',
+    hostSettings,
+    gameState: {
+      blackDice: cloneGrid(blackDice),
+      nodes: cloneNodes(nodes),
+      turn: 'blue',
+      moveHistory: [],
+      stateSnapshots: stateSnapshots.map(s => ({
+        blackDice: cloneGrid(s.blackDice),
+        nodes: cloneNodes(s.nodes),
+        turn: s.turn,
+        gameOver: s.gameOver
+      })),
+      gameOver: false,
+      winner: null
+    }
+  };
+
+  await db.ref(`rooms/${code}`).set(roomPayload);
+  onlineState = {
+    active: true,
+    code,
+    role: 'host',
+    myColor: 'blue',
+    playerId,
+    status: 'waiting',
+    lastActivityAt: now,
+    turnStartedAt: now,
+    applyingRemote: false,
+    pendingCodeCandidate: code
+  };
+  saveOnlineSession({ code, role: 'host', playerId });
+  codeEl.textContent = code;
+  statusEl.textContent = lang === 'cs' ? 'Čekání na druhého hráče...' : 'Waiting for second player...';
+  if (leaveBtn) leaveBtn.style.display = 'inline-flex';
+  attachRoomListener(code);
+  startInactivityWatchdog();
+  updateStatus();
+}
+
+async function joinOnlineRoomByCode() {
+  const input = document.getElementById('onlineJoinInput');
+  const statusEl = document.getElementById('onlineJoinStatus');
+  if (!isFirebaseConfigured()) {
+    statusEl.textContent = lang === 'cs' ? 'Chybí konfigurace Firebase.' : 'Missing Firebase config.';
+    return;
+  }
+  const db = getFirebaseDb();
+  const rawCode = (input.value || '').replace(/\D/g, '').slice(0, 4);
+  if (rawCode.length !== 4) {
+    statusEl.textContent = lang === 'cs' ? 'Zadejte platný 4místný kód.' : 'Enter a valid 4-digit code.';
+    return;
+  }
+
+  const snap = await db.ref(`rooms/${rawCode}`).get();
+  const roomData = snap.val();
+  if (!roomData) {
+    statusEl.textContent = lang === 'cs' ? 'Místnost s tímto kódem neexistuje.' : 'Room with this code does not exist.';
+    return;
+  }
+
+  await releaseExpiredRoomIfNeeded(rawCode, roomData);
+  if (roomData.codeReleased || roomData.status === 'finished' || roomData.status === 'timeout') {
+    statusEl.textContent = lang === 'cs' ? 'Tato hra už skončila a kód byl uvolněn.' : 'This game has already ended and the code was released.';
+    return;
+  }
+
+  const playerId = 'guest_' + Math.random().toString(36).slice(2, 10);
+  const now = Date.now();
+
+  if (roomData.guestId && roomData.guestId !== playerId && roomData.status === 'active') {
+    statusEl.textContent = lang === 'cs' ? 'Tento kód je momentálně používaný, zadejte jiný kód.' : 'This code is currently in use, enter another code.';
+    return;
+  }
+
+  applyHostSettings(roomData.hostSettings);
+  await db.ref(`rooms/${rawCode}`).update({
+    status: 'active',
+    guestId: playerId,
+    lastActivityAt: now,
+    turnStartedAt: roomData.turnStartedAt || now
+  });
+
+  onlineState = {
+    active: true,
+    code: rawCode,
+    role: 'guest',
+    myColor: 'red',
+    playerId,
+    status: 'active',
+    lastActivityAt: now,
+    turnStartedAt: roomData.turnStartedAt || now,
+    applyingRemote: false,
+    pendingCodeCandidate: null
+  };
+  saveOnlineSession({ code: rawCode, role: 'guest', playerId });
+  syncLocalFromRoomData(roomData);
+  attachRoomListener(rawCode);
+  startInactivityWatchdog();
+  closeOnlineModal();
+}
+
+function syncLocalFromRoomData(roomData) {
+  if (!roomData || !roomData.gameState) return;
+  onlineState.applyingRemote = true;
+  try {
+    if (roomData.hostSettings) {
+      applyHostSettings(roomData.hostSettings);
+    }
+    const gs = roomData.gameState;
+    if (gs.blackDice) blackDice = cloneGrid(gs.blackDice);
+    if (gs.nodes) nodes = cloneNodes(gs.nodes);
+    if (gs.turn) turn = gs.turn;
+    if (Array.isArray(gs.moveHistory)) moveHistory = gs.moveHistory;
+    if (Array.isArray(gs.stateSnapshots) && gs.stateSnapshots.length > 0) {
+      stateSnapshots = gs.stateSnapshots.map(s => ({
+        blackDice: cloneGrid(s.blackDice),
+        nodes: cloneNodes(s.nodes),
+        turn: s.turn,
+        gameOver: Boolean(s.gameOver)
+      }));
+      viewIndex = stateSnapshots.length - 1;
+    }
+    gameOver = Boolean(gs.gameOver) || roomData.status === 'finished' || roomData.status === 'timeout';
+    onlineState.status = roomData.status || 'active';
+    onlineState.lastActivityAt = Number(roomData.lastActivityAt || Date.now());
+    onlineState.turnStartedAt = Number(roomData.turnStartedAt || Date.now());
+
+    if (gameOver && roomData.winner) {
+      openWinModal(roomData.winner);
+    }
+    updateStatus();
+    renderHistory();
+    renderBoard();
+  } finally {
+    onlineState.applyingRemote = false;
+  }
+}
+
+function attachRoomListener(code) {
+  const db = getFirebaseDb();
+  if (!db) return;
+  if (onlineRoomRef && onlineRoomListener) {
+    onlineRoomRef.off('value', onlineRoomListener);
+  }
+  onlineRoomRef = db.ref(`rooms/${code}`);
+  onlineRoomListener = async (snap) => {
+    const roomData = snap.val();
+    if (!roomData) return;
+
+    await releaseExpiredRoomIfNeeded(code, roomData);
+    onlineState.status = roomData.status;
+
+    if (roomData.status === 'finished' || roomData.status === 'timeout' || roomData.codeReleased) {
+      gameOver = true;
+      saveOnlineSession(null);
+      stopInactivityWatchdog();
+      if (roomData.winner) {
+        openWinModal(roomData.winner);
+      }
+      updateStatus();
+      renderBoard();
+      return;
+    }
+
+    syncLocalFromRoomData(roomData);
+    const codeEl = document.getElementById('onlineGeneratedCode');
+    const statusEl = document.getElementById('onlineCreateStatus');
+    if (codeEl && onlineState.role === 'host') {
+      codeEl.textContent = code;
+      if (statusEl) {
+        statusEl.textContent = roomData.status === 'waiting'
+          ? (lang === 'cs' ? 'Čekání na druhého hráče...' : 'Waiting for second player...')
+          : (lang === 'cs' ? 'Druhý hráč připojen – hra běží!' : 'Second player connected – game live!');
+      }
+    }
+  };
+  onlineRoomRef.on('value', onlineRoomListener);
+}
+
+async function syncOnlineMoveToCloud(winner = null) {
+  if (!onlineState.active || !onlineState.code) return;
+  const db = getFirebaseDb();
+  if (!db) return;
+  const now = Date.now();
+  const isFinished = Boolean(gameOver || winner);
+  const updates = {
+    lastActivityAt: now,
+    turnStartedAt: now,
+    status: isFinished ? 'finished' : 'active',
+    codeReleased: isFinished ? true : false,
+    winner: winner || null,
+    gameState: {
+      blackDice: cloneGrid(blackDice),
+      nodes: cloneNodes(nodes),
+      turn,
+      moveHistory,
+      stateSnapshots: stateSnapshots.map(s => ({
+        blackDice: cloneGrid(s.blackDice),
+        nodes: cloneNodes(s.nodes),
+        turn: s.turn,
+        gameOver: Boolean(s.gameOver)
+      })),
+      gameOver: isFinished,
+      winner: winner || null
+    }
+  };
+  await db.ref(`rooms/${onlineState.code}`).update(updates);
+  if (isFinished) {
+    saveOnlineSession(null);
+    stopInactivityWatchdog();
+  }
+}
+
+function startInactivityWatchdog() {
+  stopInactivityWatchdog();
+  onlineInactivityTimer = setInterval(async () => {
+    if (!onlineState.active || !onlineState.code || gameOver) return;
+    const db = getFirebaseDb();
+    if (!db) return;
+    const snap = await db.ref(`rooms/${onlineState.code}`).get();
+    const roomData = snap.val();
+    if (!roomData) return;
+
+    const now = Date.now();
+    const lastAct = Number(roomData.lastActivityAt || roomData.createdAt || now);
+    const turnStart = Number(roomData.turnStartedAt || lastAct);
+    const bothInactive = (now - lastAct) >= INACTIVITY_LIMIT_MS;
+    const activePlayerInactive = roomData.status === 'active' && (now - turnStart) >= INACTIVITY_LIMIT_MS;
+
+    if (bothInactive || activePlayerInactive) {
+      const winner = activePlayerInactive && !bothInactive
+        ? (roomData.turn === 'blue' ? 'red' : 'blue')
+        : null;
+      await db.ref(`rooms/${onlineState.code}`).update({
+        status: 'timeout',
+        gameOver: true,
+        winner,
+        codeReleased: true,
+        timedOutAt: now
+      });
+      gameOver = true;
+      saveOnlineSession(null);
+      stopInactivityWatchdog();
+      if (winner) openWinModal(winner);
+      updateStatus();
+      renderBoard();
+    }
+  }, 5000);
+}
+
+function stopInactivityWatchdog() {
+  if (onlineInactivityTimer) {
+    clearInterval(onlineInactivityTimer);
+    onlineInactivityTimer = null;
+  }
+}
+
+async function leaveOnlineGame(releaseCode = false) {
+  stopInactivityWatchdog();
+  if (onlineRoomRef && onlineRoomListener) {
+    onlineRoomRef.off('value', onlineRoomListener);
+    onlineRoomListener = null;
+  }
+  const code = onlineState.code;
+  const db = getFirebaseDb();
+  if (db && code && releaseCode) {
+    try {
+      await db.ref(`rooms/${code}`).update({
+        status: 'finished',
+        codeReleased: true,
+        gameOver: true
+      });
+    } catch (e) {}
+  }
+  onlineState = {
+    active: false,
+    code: null,
+    role: null,
+    myColor: null,
+    playerId: null,
+    status: 'idle',
+    lastActivityAt: 0,
+    turnStartedAt: 0,
+    applyingRemote: false,
+    pendingCodeCandidate: null
+  };
+  saveOnlineSession(null);
+  const leaveBtn = document.getElementById('btnLeaveOnlineRoom');
+  if (leaveBtn) leaveBtn.style.display = 'none';
+  updateStatus();
+  renderBoard();
+}
+
+async function attemptAutoReconnectOnlineSession() {
+  const saved = loadOnlineSession();
+  if (!saved || !isFirebaseConfigured()) return false;
+  const db = getFirebaseDb();
+  if (!db) return false;
+
+  const snap = await db.ref(`rooms/${saved.code}`).get();
+  const roomData = snap.val();
+  if (!roomData) {
+    saveOnlineSession(null);
+    return false;
+  }
+
+  await releaseExpiredRoomIfNeeded(saved.code, roomData);
+  if (roomData.codeReleased || roomData.status === 'finished' || roomData.status === 'timeout') {
+    saveOnlineSession(null);
+    return false;
+  }
+
+  onlineState = {
+    active: true,
+    code: saved.code,
+    role: saved.role,
+    myColor: saved.role === 'host' ? 'blue' : 'red',
+    playerId: saved.playerId || null,
+    status: roomData.status || 'active',
+    lastActivityAt: Number(roomData.lastActivityAt || Date.now()),
+    turnStartedAt: Number(roomData.turnStartedAt || Date.now()),
+    applyingRemote: false,
+    pendingCodeCandidate: null
+  };
+
+  syncLocalFromRoomData(roomData);
+  attachRoomListener(saved.code);
+  startInactivityWatchdog();
+  return true;
+}
+
+window.addEventListener('online', () => {
+  if (!onlineState.active) {
+    attemptAutoReconnectOnlineSession();
+  } else if (onlineState.code) {
+    attachRoomListener(onlineState.code);
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  resetGame();
+  await attemptAutoReconnectOnlineSession();
 });
 </script>
 </body>
