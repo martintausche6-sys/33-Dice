@@ -339,10 +339,10 @@
 
       <div class="pill-group" id="difficultyGroup">
         <span class="pill-label" id="lblDifficulty">Obtížnost:</span>
-        <button class="pill" id="btnPly1" onclick="setAiDepth(1)">1-ply</button>
+        <button class="pill active-green" id="btnPly1" onclick="setAiDepth(1)">1-ply</button>
         <button class="pill" id="btnPly2" onclick="setAiDepth(2)">2-ply</button>
         <button class="pill" id="btnPly3" onclick="setAiDepth(3)">3-ply</button>
-        <button class="pill active-green" id="btnPly4" onclick="setAiDepth(4)">4-ply</button>
+        <button class="pill" id="btnPly4" onclick="setAiDepth(4)">4-ply</button>
         <button class="pill" id="btnPly5" onclick="setAiDepth(5)">5-ply</button>
         <button class="pill" id="btnPly6" onclick="setAiDepth(6)">6-ply</button>
       </div>
@@ -512,7 +512,7 @@ const ROWS = ['4', '3', '2', '1'];
 
 let lang = 'cs';
 let mode = 'ai';
-let aiDepth = 4;
+let aiDepth = 1;
 let humanColor = 'blue';
 let humanOrder = 1;
 let showSums = true;
@@ -607,12 +607,38 @@ let hintPreviewState = null;
 let hintSearching = false;
 let hintSearchTimer = null;
 let hintHideTimer = null;
+const hintCache = new Map();
 
 function triggerHintPreview() {
   if (hintPreviewState || hintSearching) return;
   if (gameOver || isAiTurn() || pendingBlackBoost) return;
   const moves = getAllLegalMoves(blackDice, nodes, turn);
   if (moves.length === 0) return;
+
+  const posKey = `${encodeBoardKey(blackDice, nodes, turn)}|m${moveHistory.length}`;
+  const cachedHint = hintCache.get(posKey);
+  if (cachedHint) {
+    const btn = document.getElementById('btnHint');
+    if (btn) btn.classList.add('hint-holding');
+    hintPreviewState = {
+      blackDice: cloneGrid(cachedHint.blackDice),
+      nodes: cloneNodes(cachedHint.nodes),
+      move: {
+        from: [...cachedHint.move.from],
+        to: [...cachedHint.move.to],
+        boosts: Array.isArray(cachedHint.move.boosts) ? cachedHint.move.boosts.map(b => [...b]) : cachedHint.move.boosts
+      },
+      notation: cachedHint.notation
+    };
+    updateStatus();
+    renderBoard();
+
+    hintHideTimer = setTimeout(() => {
+      hintHideTimer = null;
+      stopHintPreview();
+    }, 3000);
+    return;
+  }
 
   hintSearching = true;
   const btn = document.getElementById('btnHint');
@@ -625,6 +651,17 @@ function triggerHintPreview() {
 
     const bestMove = chooseBestAiMove(moves, turn, 6, true);
     const sim = applyMoveState(blackDice, nodes, bestMove);
+
+    hintCache.set(posKey, {
+      blackDice: cloneGrid(sim.bGrid),
+      nodes: cloneNodes(sim.nGrid),
+      move: {
+        from: [...bestMove.from],
+        to: [...bestMove.to],
+        boosts: Array.isArray(bestMove.boosts) ? bestMove.boosts.map(b => [...b]) : bestMove.boosts
+      },
+      notation: sim.notation
+    });
 
     hintSearching = false;
     hintPreviewState = {
