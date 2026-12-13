@@ -365,12 +365,7 @@
 
       <button class="action-btn" id="btnRules" onclick="openRules()">Pravidla</button>
       <button class="action-btn primary" id="btnNewGame" onclick="resetGame()">Nová hra</button>
-      <button class="action-btn" id="btnHint"
-        onpointerdown="startHintPreview(event)"
-        onpointerup="stopHintPreview()"
-        onpointerleave="stopHintPreview()"
-        onpointercancel="stopHintPreview()"
-        oncontextmenu="event.preventDefault()">
+      <button class="action-btn" id="btnHint" onclick="triggerHintPreview()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
           <circle cx="12" cy="12" r="3"></circle>
@@ -464,6 +459,7 @@ const I18N = {
     rules: "Pravidla",
     newGame: "Nová hra",
     hint: "Nápověda",
+    hintSearching: "AI 6-ply hledá nejlepší tah...",
     hintActive: "Nápověda AI 6-ply",
     historyTitle: "Zápis partie (notace)",
     copy: "Kopírovat",
@@ -493,6 +489,7 @@ const I18N = {
     rules: "Rules",
     newGame: "New Game",
     hint: "Hint",
+    hintSearching: "AI 6-ply searching best move...",
     hintActive: "AI 6-ply Preview",
     historyTitle: "Game Notation",
     copy: "Copy",
@@ -607,40 +604,62 @@ let gameOver = false;
 let aiTimer = null;
 let pendingBlackBoost = null;
 let hintPreviewState = null;
+let hintSearching = false;
+let hintSearchTimer = null;
+let hintHideTimer = null;
 
-function startHintPreview(e) {
-  if (e && e.preventDefault) e.preventDefault();
-  if (hintPreviewState) return;
+function triggerHintPreview() {
+  if (hintPreviewState || hintSearching) return;
   if (gameOver || isAiTurn() || pendingBlackBoost) return;
   const moves = getAllLegalMoves(blackDice, nodes, turn);
   if (moves.length === 0) return;
 
-  const bestMove = chooseBestAiMove(moves, turn, 6);
-  const sim = applyMoveState(blackDice, nodes, bestMove);
-
-  hintPreviewState = {
-    blackDice: sim.bGrid,
-    nodes: sim.nGrid,
-    move: bestMove,
-    notation: sim.notation
-  };
+  hintSearching = true;
   const btn = document.getElementById('btnHint');
   if (btn) btn.classList.add('hint-holding');
   updateStatus();
-  renderBoard();
+
+  hintSearchTimer = setTimeout(() => {
+    hintSearchTimer = null;
+    if (!hintSearching) return;
+
+    const bestMove = chooseBestAiMove(moves, turn, 6, true);
+    const sim = applyMoveState(blackDice, nodes, bestMove);
+
+    hintSearching = false;
+    hintPreviewState = {
+      blackDice: sim.bGrid,
+      nodes: sim.nGrid,
+      move: bestMove,
+      notation: sim.notation
+    };
+    updateStatus();
+    renderBoard();
+
+    hintHideTimer = setTimeout(() => {
+      hintHideTimer = null;
+      stopHintPreview();
+    }, 3000);
+  }, 20);
 }
 
 function stopHintPreview() {
-  if (!hintPreviewState) return;
+  if (hintSearchTimer) {
+    clearTimeout(hintSearchTimer);
+    hintSearchTimer = null;
+  }
+  if (hintHideTimer) {
+    clearTimeout(hintHideTimer);
+    hintHideTimer = null;
+  }
+  if (!hintPreviewState && !hintSearching) return;
+  hintSearching = false;
   hintPreviewState = null;
   const btn = document.getElementById('btnHint');
   if (btn) btn.classList.remove('hint-holding');
   updateStatus();
   renderBoard();
 }
-
-window.addEventListener('pointerup', stopHintPreview);
-window.addEventListener('blur', stopHintPreview);
 
 function cloneGrid(g) {
   return g.map(row => [...row]);
@@ -1081,7 +1100,7 @@ function executeMove(move) {
 }
 
 function handleBlackDieClick(r, c) {
-  if (gameOver || isAiTurn() || hintPreviewState) return;
+  if (gameOver || isAiTurn() || hintPreviewState || hintSearching) return;
 
   if (pendingBlackBoost) {
     const isCand = pendingBlackBoost.candidates.some(([br, bc]) => br === r && bc === c);
@@ -1260,15 +1279,15 @@ function generateOrderedMoves(bGrid, nGrid, player, maxBoostVariants) {
   return expanded;
 }
 
-function chooseBestAiMove(moves, aiPlayer, targetDepth) {
+function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
   const opp = aiPlayer === 'blue' ? 'red' : 'blue';
   const startTime = performance.now();
-  // Velkorysý limit pro vyšší hloubky (5-ply a 6-ply), aby nedošlo k zamrznutí prohlížeče
-  const timeBudgetMs = targetDepth <= 3 ? 250 : (targetDepth === 4 ? 750 : (targetDepth === 5 ? 1600 : 2800));
+  // Velkorysý limit pro vyšší hloubky (5-ply a 6-ply), při nápovědě nechá doběhnout celý 6-ply strom
+  const timeBudgetMs = fullSearch ? Infinity : (targetDepth <= 3 ? 250 : (targetDepth === 4 ? 750 : (targetDepth === 5 ? 1600 : 2800)));
   let aborted = false;
 
   // Okamžitá výhra v 1 tahu
-  const rootBoostLimit = targetDepth <= 4 ? 2 : 1;
+  const rootBoostLimit = fullSearch ? 3 : (targetDepth <= 4 ? 2 : 1);
   const rootOrdered = generateOrderedMoves(blackDice, nodes, aiPlayer, rootBoostLimit);
   if (rootOrdered.length === 0) {
     return { ...moves[0], boosts: generateCandidateBoosts(blackDice, nodes, moves[0])[0] };
@@ -1281,11 +1300,11 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth) {
 
   let bestMoveOverall = rootOrdered[0].move;
   let bestScoreOverall = -Infinity;
-  const branchBoostLimit = targetDepth >= 5 ? 1 : 2;
+  const branchBoostLimit = fullSearch ? 2 : (targetDepth >= 5 ? 1 : 2);
 
   function alphaBeta(bGrid, nGrid, depth, alpha, beta, maximizing, lastReset) {
     if (aborted) return 0;
-    if (performance.now() - startTime > timeBudgetMs) {
+    if (!fullSearch && performance.now() - startTime > timeBudgetMs) {
       aborted = true;
       return 0;
     }
@@ -1378,7 +1397,7 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth) {
 }
 
 function handleNodeClick(r, c) {
-  if (gameOver || isAiTurn() || pendingBlackBoost || hintPreviewState) return;
+  if (gameOver || isAiTurn() || pendingBlackBoost || hintPreviewState || hintSearching) return;
   const piece = nodes[r][c];
 
   if (piece && piece.owner === turn) {
@@ -1412,6 +1431,11 @@ function updateStatus(thinking = false, selectingBoost = false) {
     counterEl.textContent = t.viewingMove.replace('{n}', viewIndex).replace('{total}', moveHistory.length);
   } else {
     counterEl.textContent = t.movePrefix + (moveHistory.length + 1);
+  }
+
+  if (hintSearching) {
+    statusEl.innerHTML = `<span class="status-dot" style="background:#f59e0b;"></span>${t.hintSearching}`;
+    return;
   }
 
   if (hintPreviewState) {
