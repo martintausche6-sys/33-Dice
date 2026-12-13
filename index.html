@@ -999,7 +999,7 @@ function closeRules() {
   document.getElementById('rulesModal').classList.remove('open');
 }
 
-function resetGame() {
+function resetGame(fromOnlineSync = false) {
   stopHintPreview();
   if (aiTimer) {
     clearTimeout(aiTimer);
@@ -1031,6 +1031,9 @@ function resetGame() {
 
   applyTranslations();
   renderBoard();
+  if (!fromOnlineSync && onlineState.active && onlineState.role === 'host' && !onlineState.applyingRemote && typeof syncOnlineHostStateToCloud === 'function') {
+    syncOnlineHostStateToCloud();
+  }
   scheduleAiIfNeeded();
 }
 
@@ -1603,8 +1606,26 @@ function updateStatus(thinking = false, selectingBoost = false) {
     return;
   }
 
+  if (onlineState.active && onlineState.status === 'waiting') {
+    const waitMsg = lang === 'cs'
+      ? `Kód ${onlineState.code}: čekání na druhého hráče...`
+      : `Code ${onlineState.code}: waiting for second player...`;
+    statusEl.innerHTML = `<span class="status-dot" style="background:#f59e0b;"></span>${waitMsg}`;
+    return;
+  }
+
   const dotColor = turn === 'blue' ? '#3b82f6' : '#ef4444';
-  statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${turn === 'blue' ? t.turnBlue : t.turnRed}`;
+  const baseTurnText = turn === 'blue' ? t.turnBlue : t.turnRed;
+  if (onlineState.active && onlineState.myColor) {
+    const myColorLabel = onlineState.myColor === 'blue' ? t.blue : t.red;
+    const extra = lang === 'cs'
+      ? ` (Kód ${onlineState.code} · Vy: ${myColorLabel})`
+      : ` (Code ${onlineState.code} · You: ${myColorLabel})`;
+    statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${baseTurnText}${extra}`;
+    return;
+  }
+
+  statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${baseTurnText}`;
 }
 
 function renderHistory() {
@@ -2099,7 +2120,7 @@ async function prepareOnlineHostRoom(forceNew = true) {
   const playerId = 'host_' + Math.random().toString(36).slice(2, 10);
 
   // Start fresh board with host settings
-  resetGame();
+  resetGame(true);
   const hostSettings = getHostSettingsSnapshot();
   const roomPayload = {
     code,
@@ -2217,6 +2238,7 @@ function syncLocalFromRoomData(roomData) {
   if (!roomData || !roomData.gameState) return;
   onlineState.applyingRemote = true;
   try {
+    mode = 'pvp';
     if (roomData.hostSettings) {
       applyHostSettings(roomData.hostSettings);
     }
@@ -2289,6 +2311,32 @@ function attachRoomListener(code) {
     }
   };
   onlineRoomRef.on('value', onlineRoomListener);
+}
+
+async function syncOnlineHostStateToCloud() {
+  if (!onlineState.active || !onlineState.code || onlineState.role !== 'host') return;
+  const db = getFirebaseDb();
+  if (!db) return;
+  const now = Date.now();
+  await db.ref(`rooms/${onlineState.code}`).update({
+    lastActivityAt: now,
+    turnStartedAt: now,
+    hostSettings: getHostSettingsSnapshot(),
+    gameState: {
+      blackDice: cloneGrid(blackDice),
+      nodes: cloneNodes(nodes),
+      turn,
+      moveHistory,
+      stateSnapshots: stateSnapshots.map(s => ({
+        blackDice: cloneGrid(s.blackDice),
+        nodes: cloneNodes(s.nodes),
+        turn: s.turn,
+        gameOver: Boolean(s.gameOver)
+      })),
+      gameOver: Boolean(gameOver),
+      winner: null
+    }
+  });
 }
 
 async function syncOnlineMoveToCloud(winner = null) {
