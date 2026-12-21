@@ -735,11 +735,20 @@ function stopHintPreview() {
 }
 
 function cloneGrid(g) {
-  return g.map(row => [...row]);
+  return Array.from({ length: 5 }, (_, r) => {
+    const row = (g && g[r]) ? g[r] : [];
+    return Array.from({ length: 5 }, (_, c) => (row[c] !== undefined && row[c] !== null ? row[c] : 1));
+  });
 }
 
 function cloneNodes(n) {
-  return n.map(row => row.map(cell => cell ? { ...cell } : null));
+  return Array.from({ length: 4 }, (_, r) => {
+    const row = (n && n[r]) ? n[r] : [];
+    return Array.from({ length: 4 }, (_, c) => {
+      const cell = row[c];
+      return cell ? { ...cell } : null;
+    });
+  });
 }
 
 function recordSnapshot() {
