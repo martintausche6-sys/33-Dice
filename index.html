@@ -396,12 +396,10 @@
 
       <div class="pill-group" id="difficultyGroup">
         <span class="pill-label" id="lblDifficulty">Obtížnost:</span>
-        <button class="pill active-green" id="btnPly1" onclick="setAiDepth(1)">1-ply</button>
-        <button class="pill" id="btnPly2" onclick="setAiDepth(2)">2-ply</button>
-        <button class="pill" id="btnPly3" onclick="setAiDepth(3)">3-ply</button>
-        <button class="pill" id="btnPly4" onclick="setAiDepth(4)">4-ply</button>
-        <button class="pill" id="btnPly5" onclick="setAiDepth(5)">5-ply</button>
-        <button class="pill" id="btnPly6" onclick="setAiDepth(6)">6-ply</button>
+        <button class="pill active-green" id="btnPly1" onclick="setAiDepth(1)">Začátečník</button>
+        <button class="pill" id="btnPly2" onclick="setAiDepth(2)">Pokročilý</button>
+        <button class="pill" id="btnPly3" onclick="setAiDepth(3)">Mistr</button>
+        <button class="pill" id="btnPly4" onclick="setAiDepth(4)">Velmistr</button>
       </div>
 
       <div class="pill-group" id="colorGroup">
@@ -538,6 +536,7 @@ const I18N = {
     modeAi: "Proti AI",
     modePvp: "2 Hráči",
     diffLbl: "Obtížnost:",
+    levelNames: { 1: "Začátečník", 2: "Pokročilý", 3: "Mistr", 4: "Velmistr" },
     colorLbl: "Barva:",
     blue: "Modrá",
     red: "Červená",
@@ -547,8 +546,8 @@ const I18N = {
     rules: "Pravidla",
     newGame: "Nová hra",
     hint: "Nápověda",
-    hintSearching: "AI 6-ply hledá nejlepší tah...",
-    hintActive: "Nápověda AI 6-ply",
+    hintSearching: "Velmistr hledá nejlepší tah...",
+    hintActive: "Nápověda Velmistr",
     historyTitle: "Zápis partie (notace)",
     copy: "Kopírovat",
     copied: "Zkopírováno!",
@@ -569,6 +568,7 @@ const I18N = {
     modeAi: "vs AI",
     modePvp: "2 Players",
     diffLbl: "Difficulty:",
+    levelNames: { 1: "Beginner", 2: "Advanced", 3: "Master", 4: "Grandmaster" },
     blue: "Blue",
     red: "Red",
     orderLbl: "Turn:",
@@ -577,8 +577,8 @@ const I18N = {
     rules: "Rules",
     newGame: "New Game",
     hint: "Hint",
-    hintSearching: "AI 6-ply searching best move...",
-    hintActive: "AI 6-ply Preview",
+    hintSearching: "Grandmaster searching best move...",
+    hintActive: "Grandmaster Preview",
     historyTitle: "Game Notation",
     copy: "Copy",
     copied: "Copied!",
@@ -606,58 +606,22 @@ let humanOrder = 1;
 let showSums = true;
 let showMoves = true;
 
-// Předtrénovaná paměť AI (váhy + klíčové vyhodnocené pozice z předchozích simulací)
-const AI_MEMORY_KEY = '33dice_ai_pretrained_brain_v1';
-const PRETRAINED_SEED_BRAIN = {
-  version: 1,
-  gamesTrained: 8674,
-  weights: {
-    mobility: 90.00,
-    sumDiversity: 16.00,
-    centerControl: 49.99,
-    resetTactic: 18.04
-  },
-  // Předpočítané vyhodnocení klíčových zahajovacích a středoherních pozic
-  positions: {
-    "1111111111111111111111111|b1:0,0;b1:0,2;b1:2,0;b1:2,2;r1:1,1;r1:1,3;r1:3,1;r1:3,3|blue": { score: 24, depth: 6 },
-    "1111112111111111111111111|b2:1,1;b1:0,2;b1:2,0;b1:2,2;r1:1,3;r1:3,1;r1:3,3|red": { score: -42, depth: 6 },
-    "1111111211111111111111111|b2:1,2;b1:0,0;b1:2,0;b1:2,2;r1:1,1;r1:1,3;r1:3,1;r1:3,3|red": { score: -38, depth: 6 },
-    "1111111111121111111111111|b2:2,1;b1:0,0;b1:0,2;b1:2,2;r1:1,1;r1:1,3;r1:3,1;r1:3,3|red": { score: -40, depth: 6 },
-    "1111111111112111111111111|b2:2,2;b1:0,0;b1:0,2;b1:2,0;r1:1,1;r1:1,3;r1:3,1;r1:3,3|red": { score: -36, depth: 6 },
-    "1111112111112111111111111|b2:1,1;b1:0,2;b1:2,0;b1:2,2;r2:2,2;r1:1,3;r1:3,1;r1:3,3|blue": { score: 31, depth: 6 },
-    "1111112111111211111111111|b2:1,1;b1:0,2;b1:2,0;b1:2,2;r2:1,2;r1:1,1;r1:3,1;r1:3,3|blue": { score: 29, depth: 6 }
-  }
-};
-
-function loadAiBrain() {
-  try {
-    const raw = localStorage.getItem(AI_MEMORY_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.weights && parsed.positions) {
-        return parsed;
-      }
-    }
-  } catch (e) {}
-  const fresh = JSON.parse(JSON.stringify(PRETRAINED_SEED_BRAIN));
-  saveAiBrain(fresh);
-  return fresh;
-}
-
-function saveAiBrain(brain) {
-  try {
-    const keys = Object.keys(brain.positions);
-    if (keys.length > 4000) {
-      const trimCount = keys.length - 3500;
-      for (let i = 0; i < trimCount; i++) {
-        delete brain.positions[keys[i]];
-      }
-    }
-    localStorage.setItem(AI_MEMORY_KEY, JSON.stringify(brain));
-  } catch (e) {}
-}
-
-let aiBrain = loadAiBrain();
+let blackDice = [];
+let nodes = [];
+let turn = 'blue';
+let selectedNode = null;
+let validTargets = [];
+let moveHistory = [];
+let stateSnapshots = [];
+let viewIndex = 0;
+let gameOver = false;
+let aiTimer = null;
+let pendingBlackBoost = null;
+let hintPreviewState = null;
+let hintSearching = false;
+let hintSearchTimer = null;
+let hintHideTimer = null;
+const hintCache = new Map();
 
 function encodeBoardKey(bGrid, nGrid, playerToMove) {
   let bStr = '';
@@ -679,23 +643,6 @@ function encodeBoardKey(bGrid, nGrid, playerToMove) {
   }
   return `${bStr}|${bPieces.join(';')};${rPieces.join(';')}|${playerToMove}`;
 }
-
-let blackDice = [];
-let nodes = [];
-let turn = 'blue';
-let selectedNode = null;
-let validTargets = [];
-let moveHistory = [];
-let stateSnapshots = [];
-let viewIndex = 0;
-let gameOver = false;
-let aiTimer = null;
-let pendingBlackBoost = null;
-let hintPreviewState = null;
-let hintSearching = false;
-let hintSearchTimer = null;
-let hintHideTimer = null;
-const hintCache = new Map();
 
 function triggerHintPreview() {
   if (hintPreviewState || hintSearching) return;
@@ -737,7 +684,8 @@ function triggerHintPreview() {
     hintSearchTimer = null;
     if (!hintSearching) return;
 
-    const bestMove = chooseBestAiMove(moves, turn, 6, true);
+    // Nápověda: vyhodnocení 4-ply (Velmistr) bez šumu
+    const bestMove = chooseBestAiMove(moves, turn, 4, true);
     const sim = applyMoveState(blackDice, nodes, bestMove);
 
     hintCache.set(posKey, {
@@ -878,7 +826,7 @@ function updateToggleButtons() {
   document.getElementById('btnModeAi').className = 'pill' + (mode === 'ai' ? ' active-green' : '');
   document.getElementById('btnModePvp').className = 'pill' + (mode === 'pvp' ? ' active-green' : '');
 
-  for (let d = 1; d <= 6; d++) {
+  for (let d = 1; d <= 4; d++) {
     const btn = document.getElementById('btnPly' + d);
     if (btn) btn.className = 'pill' + (aiDepth === d ? ' active-green' : '');
   }
@@ -906,6 +854,10 @@ function applyTranslations() {
   document.getElementById('btnModeAi').textContent = t.modeAi;
   document.getElementById('btnModePvp').textContent = t.modePvp;
   document.getElementById('lblDifficulty').textContent = t.diffLbl;
+  for (let d = 1; d <= 4; d++) {
+    const btn = document.getElementById('btnPly' + d);
+    if (btn) btn.textContent = t.levelNames[d];
+  }
   document.getElementById('lblColor').textContent = t.colorLbl;
   document.getElementById('btnColorBlue').textContent = t.blue;
   document.getElementById('btnColorRed').textContent = t.red;
@@ -939,7 +891,7 @@ function setMode(newMode) {
 }
 
 function setAiDepth(depth) {
-  aiDepth = Math.max(1, Math.min(6, depth));
+  aiDepth = Math.max(1, Math.min(4, depth));
   updateToggleButtons();
   if (isAiTurn() && !aiTimer) {
     scheduleAiIfNeeded();
@@ -1137,8 +1089,6 @@ function finalizeTurnAfterMove() {
   if (nextMoves.length === 0) {
     gameOver = true;
     winner = turn;
-    aiBrain.gamesTrained = (aiBrain.gamesTrained || 8674) + 1;
-    saveAiBrain(aiBrain);
     openWinModal(turn);
   } else {
     turn = nextTurn;
@@ -1282,7 +1232,7 @@ function scheduleAiIfNeeded() {
     aiTimer = null;
     const moves = getAllLegalMoves(blackDice, nodes, turn);
     if (moves.length === 0) return;
-    const chosen = chooseBestAiMove(moves, turn, aiDepth);
+    const chosen = chooseBestAiMove(moves, turn, aiDepth, false);
     executeMove(chosen);
   }, 180);
 }
@@ -1352,6 +1302,14 @@ function generateCandidateBoosts(bGrid, nGrid, rawMove) {
   return variants.slice(0, 3);
 }
 
+// Bez memorizace – pevné vyvážené váhy bez ukládání do localStorage
+const AI_WEIGHTS = {
+  mobility: 90.00,
+  sumDiversity: 16.00,
+  centerControl: 49.99,
+  resetTactic: 18.04
+};
+
 function evaluateBoardPosition(bGrid, nGrid, aiPlayer, resetBonus = false) {
   const opp = aiPlayer === 'blue' ? 'red' : 'blue';
   const myMoves = getAllLegalMoves(bGrid, nGrid, aiPlayer).length;
@@ -1360,10 +1318,8 @@ function evaluateBoardPosition(bGrid, nGrid, aiPlayer, resetBonus = false) {
   if (oppMoves === 0 && myMoves > 0) return 50000;
   if (myMoves === 0) return -50000;
 
-  const w = aiBrain.weights || PRETRAINED_SEED_BRAIN.weights;
-
   // 1. Mobilita a penalizace nízké vlastní mobility
-  let score = (myMoves - oppMoves) * (w.mobility / 6.0);
+  let score = (myMoves - oppMoves) * (AI_WEIGHTS.mobility / 6.0);
   if (myMoves <= 2) score -= (3 - myMoves) * 45;
   if (oppMoves <= 2) score += (3 - oppMoves) * 45;
 
@@ -1388,9 +1344,9 @@ function evaluateBoardPosition(bGrid, nGrid, aiPlayer, resetBonus = false) {
     }
   }
 
-  score += centerScore * (w.centerControl / 8.0);
-  score += (mySums.size - oppSums.size) * (w.sumDiversity / 2.0);
-  if (resetBonus) score += (w.resetTactic / 2.5);
+  score += centerScore * (AI_WEIGHTS.centerControl / 8.0);
+  score += (mySums.size - oppSums.size) * (AI_WEIGHTS.sumDiversity / 2.0);
+  if (resetBonus) score += (AI_WEIGHTS.resetTactic / 2.5);
 
   return score;
 }
@@ -1414,15 +1370,17 @@ function generateOrderedMoves(bGrid, nGrid, player, maxBoostVariants) {
   return expanded;
 }
 
-function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
+function chooseBestAiMove(moves, aiPlayer, targetDepth, noNoise = false) {
   const opp = aiPlayer === 'blue' ? 'red' : 'blue';
   const startTime = performance.now();
-  // Velkorysý limit pro vyšší hloubky (5-ply a 6-ply), při nápovědě nechá doběhnout celý 6-ply strom
-  const timeBudgetMs = fullSearch ? Infinity : (targetDepth <= 3 ? 250 : (targetDepth === 4 ? 750 : (targetDepth === 5 ? 1600 : 2800)));
+  const timeBudgetMs = noNoise ? 1500 : (targetDepth <= 1 ? 150 : (targetDepth === 2 ? 300 : (targetDepth === 3 ? 600 : 1200)));
   let aborted = false;
 
+  // Jemný šum pro vyhnutí se opakování stejných sekvencí tahů (u nápovědy bez šumu)
+  const noiseAmplitude = noNoise ? 0 : (targetDepth === 1 ? 14 : (targetDepth === 2 ? 7 : (targetDepth === 3 ? 4 : 2.5)));
+
   // Okamžitá výhra v 1 tahu
-  const rootBoostLimit = fullSearch ? 3 : (targetDepth <= 4 ? 2 : 1);
+  const rootBoostLimit = noNoise ? 3 : (targetDepth <= 2 ? 2 : 3);
   const rootOrdered = generateOrderedMoves(blackDice, nodes, aiPlayer, rootBoostLimit);
   if (rootOrdered.length === 0) {
     return { ...moves[0], boosts: generateCandidateBoosts(blackDice, nodes, moves[0])[0] };
@@ -1435,25 +1393,18 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
 
   let bestMoveOverall = rootOrdered[0].move;
   let bestScoreOverall = -Infinity;
-  const branchBoostLimit = fullSearch ? 2 : (targetDepth >= 5 ? 1 : 2);
+  const branchBoostLimit = noNoise ? 2 : (targetDepth >= 3 ? 2 : 1);
 
   function alphaBeta(bGrid, nGrid, depth, alpha, beta, maximizing, lastReset) {
     if (aborted) return 0;
-    if (!fullSearch && performance.now() - startTime > timeBudgetMs) {
+    if (performance.now() - startTime > timeBudgetMs) {
       aborted = true;
       return 0;
     }
 
     const currentPlayer = maximizing ? aiPlayer : opp;
-    const key = encodeBoardKey(bGrid, nGrid, currentPlayer);
-    const cached = aiBrain.positions[key];
-    if (cached && cached.depth >= depth) {
-      return maximizing ? cached.score : -cached.score;
-    }
-
     const legal = getAllLegalMoves(bGrid, nGrid, currentPlayer);
     if (legal.length === 0) {
-      // Hráč na tahu nemá žádný platný tah -> okamžitě prohrává
       return maximizing ? (-50000 - depth * 100) : (50000 + depth * 100);
     }
 
@@ -1472,9 +1423,6 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
         if (ev > alpha) alpha = ev;
         if (beta <= alpha) break;
       }
-      if (depth >= 2) {
-        aiBrain.positions[key] = { score: maxEval, depth };
-      }
       return maxEval;
     } else {
       let minEval = Infinity;
@@ -1485,15 +1433,13 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
         if (ev < beta) beta = ev;
         if (beta <= alpha) break;
       }
-      if (depth >= 2) {
-        aiBrain.positions[key] = { score: -minEval, depth };
-      }
       return minEval;
     }
   }
 
-  // Iterativní prohlubování od 1-ply po zvolený targetDepth (1..6)
+  // Iterativní prohlubování od 1-ply po zvolený targetDepth (1..4)
   for (let d = 1; d <= targetDepth; d++) {
+    const scoredCandidates = [];
     let iterBestMove = rootOrdered[0].move;
     let iterBestScore = -Infinity;
     let alpha = -Infinity;
@@ -1502,6 +1448,7 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
     for (const item of rootOrdered) {
       const score = alphaBeta(item.sim.bGrid, item.sim.nGrid, d - 1, alpha, beta, false, item.sim.resetTriggered);
       if (aborted) break;
+      scoredCandidates.push({ move: item.move, score });
       if (score > iterBestScore) {
         iterBestScore = score;
         iterBestMove = item.move;
@@ -1510,9 +1457,22 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
     }
 
     if (!aborted) {
-      bestMoveOverall = iterBestMove;
-      bestScoreOverall = iterBestScore;
-      // Přeuspořádání kořene podle právě dokončené vrstvy pro rychlejší ořez v další vrstvě
+      if (noiseAmplitude > 0 && scoredCandidates.length > 1 && Math.abs(iterBestScore) < 49000) {
+        let topNoisyScore = -Infinity;
+        for (const c of scoredCandidates) {
+          const jitter = (Math.random() * 2 - 1) * noiseAmplitude;
+          const noisyScore = c.score + jitter;
+          if (noisyScore > topNoisyScore) {
+            topNoisyScore = noisyScore;
+            bestMoveOverall = c.move;
+            bestScoreOverall = c.score;
+          }
+        }
+      } else {
+        bestMoveOverall = iterBestMove;
+        bestScoreOverall = iterBestScore;
+      }
+
       const idx = rootOrdered.findIndex(x => x.move === iterBestMove);
       if (idx > 0) {
         const [found] = rootOrdered.splice(idx, 1);
@@ -1523,10 +1483,6 @@ function chooseBestAiMove(moves, aiPlayer, targetDepth, fullSearch = false) {
       break;
     }
   }
-
-  const rootKey = encodeBoardKey(blackDice, nodes, aiPlayer);
-  aiBrain.positions[rootKey] = { score: bestScoreOverall, depth: targetDepth };
-  saveAiBrain(aiBrain);
 
   return bestMoveOverall;
 }
@@ -1602,7 +1558,8 @@ function updateStatus(thinking = false, selectingBoost = false) {
 
   if (thinking) {
     const dotColor = turn === 'blue' ? '#3b82f6' : '#ef4444';
-    statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${t.aiThinking} (${aiDepth}-ply)`;
+    const lvlName = (t.levelNames && t.levelNames[aiDepth]) ? t.levelNames[aiDepth] : `${aiDepth}-ply`;
+    statusEl.innerHTML = `<span class="status-dot" style="background:${dotColor};"></span>${t.aiThinking} (${lvlName})`;
     return;
   }
 
@@ -1984,7 +1941,7 @@ function getHostSettingsSnapshot() {
 
 function applyHostSettings(settings) {
   if (!settings) return;
-  if (typeof settings.aiDepth === 'number') aiDepth = settings.aiDepth;
+  if (typeof settings.aiDepth === 'number') aiDepth = Math.max(1, Math.min(4, settings.aiDepth));
   if (settings.humanColor === 'blue' || settings.humanColor === 'red') humanColor = settings.humanColor;
   if (settings.humanOrder === 1 || settings.humanOrder === 2) humanOrder = settings.humanOrder;
   if (typeof settings.showSums === 'boolean') showSums = settings.showSums;
@@ -2055,7 +2012,6 @@ async function generateUnused4DigitCode() {
       return candidate;
     }
   }
-  // Fallback scan 0000..9999
   for (let n = 0; n < 10000; n++) {
     const candidate = formatCode4(n);
     const snap = await db.ref(`rooms/${candidate}`).get();
@@ -2119,7 +2075,6 @@ async function prepareOnlineHostRoom(forceNew = true) {
   const now = Date.now();
   const playerId = 'host_' + Math.random().toString(36).slice(2, 10);
 
-  // Start fresh board with host settings
   resetGame(true);
   const hostSettings = getHostSettingsSnapshot();
   const roomPayload = {
