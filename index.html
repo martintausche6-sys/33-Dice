@@ -468,11 +468,18 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="winModal" onclick="if(event.target===this)closeWinModal()">
+<div class="modal-backdrop" id="winModal" onclick="if(event.target===this)handleWinModalClose()">
   <div class="modal" style="max-width:420px;position:relative;text-align:center;">
-    <button onclick="closeWinModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
+    <button onclick="handleWinModalClose()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
     <h2 id="winModalTitle" style="margin-top:6px;margin-bottom:8px;"></h2>
-    <p id="winModalMessage" style="margin-bottom:4px;"></p>
+    <p id="winModalMessage" style="margin-bottom:10px;"></p>
+    <div id="winModalRematchStatus" style="font-size:13px;color:#fbbf24;margin-bottom:10px;min-height:18px;display:none;"></div>
+    <div id="winModalRematchActions" style="display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+      <button class="action-btn primary" id="btnRematchOffer" onclick="offerOnlineRematch()">Další hra</button>
+      <button class="action-btn primary" id="btnRematchAccept" onclick="acceptOnlineRematch()" style="display:none;">Přijmout</button>
+      <button class="action-btn" id="btnRematchDecline" onclick="declineOnlineRematch()" style="display:none;">Odmítnout</button>
+      <button class="action-btn" id="btnRematchExit" onclick="exitOnlineAfterGame()">Ukončit</button>
+    </div>
   </div>
 </div>
 
@@ -645,6 +652,7 @@ function encodeBoardKey(bGrid, nGrid, playerToMove) {
 }
 
 function triggerHintPreview() {
+  if (onlineState.active) return;
   if (hintPreviewState || hintSearching) return;
   if (gameOver || isAiTurn() || pendingBlackBoost) return;
   const moves = getAllLegalMoves(blackDice, nodes, turn);
@@ -853,6 +861,10 @@ function updateToggleButtons() {
   document.getElementById('difficultyGroup').style.display = showAiOpts ? 'inline-flex' : 'none';
   document.getElementById('colorGroup').style.display = showAiOpts ? 'inline-flex' : 'none';
   document.getElementById('orderGroup').style.display = showAiOpts ? 'inline-flex' : 'none';
+  const btnHint = document.getElementById('btnHint');
+  if (btnHint) {
+    btnHint.style.display = onlineState.active ? 'none' : 'inline-flex';
+  }
 }
 
 function applyTranslations() {
@@ -944,7 +956,16 @@ function openWinModal(winner) {
   titleEl.textContent = isBlue ? t.blue : t.red;
   titleEl.style.color = isBlue ? 'var(--blue-light)' : 'var(--red-light)';
   msgEl.textContent = isBlue ? t.winBlue : t.winRed;
+  updateRematchModalUI();
   modal.classList.add('open');
+}
+
+function handleWinModalClose() {
+  if (onlineState.active) {
+    exitOnlineAfterGame();
+  } else {
+    closeWinModal();
+  }
 }
 
 function closeWinModal() {
@@ -2250,7 +2271,7 @@ function attachRoomListener(code) {
     await releaseExpiredRoomIfNeeded(code, roomData);
     onlineState.status = roomData.status;
 
-    if (roomData.status === 'finished' || roomData.status === 'timeout' || roomData.codeReleased) {
+    if (roomData.status === 'timeout') {
       gameOver = true;
       saveOnlineSession(null);
       stopInactivityWatchdog();
@@ -2260,6 +2281,32 @@ function attachRoomListener(code) {
       updateStatus();
       renderBoard();
       return;
+    }
+
+    if (roomData.rematch && (roomData.rematch.status === 'declined' || roomData.rematch.status === 'ended')) {
+      await resetToInitialDefaultsAndDisconnect();
+      return;
+    }
+
+    if (roomData.codeReleased && roomData.status === 'finished' && (!roomData.rematch || roomData.rematch.status !== 'offered')) {
+      await resetToInitialDefaultsAndDisconnect();
+      return;
+    }
+
+    if (roomData.status === 'finished') {
+      onlineState.rematch = roomData.rematch || null;
+      syncLocalFromRoomData(roomData);
+      if (roomData.winner) {
+        openWinModal(roomData.winner);
+      } else {
+        updateRematchModalUI(onlineState.rematch);
+      }
+      return;
+    }
+
+    if (roomData.status === 'active' && gameOver) {
+      onlineState.rematch = null;
+      closeWinModal();
     }
 
     syncLocalFromRoomData(roomData);
@@ -2313,8 +2360,9 @@ async function syncOnlineMoveToCloud(winner = null) {
     lastActivityAt: now,
     turnStartedAt: now,
     status: isFinished ? 'finished' : 'active',
-    codeReleased: isFinished ? true : false,
+    codeReleased: false,
     winner: winner || null,
+    rematch: isFinished ? null : null,
     gameState: {
       blackDice: cloneGrid(blackDice),
       nodes: cloneNodes(nodes),
@@ -2331,10 +2379,167 @@ async function syncOnlineMoveToCloud(winner = null) {
     }
   };
   await db.ref(`rooms/${onlineState.code}`).update(updates);
-  if (isFinished) {
-    saveOnlineSession(null);
-    stopInactivityWatchdog();
+}
+
+function updateRematchModalUI(rematchData = onlineState.rematch) {
+  const statusEl = document.getElementById('winModalRematchStatus');
+  const actionsEl = document.getElementById('winModalRematchActions');
+  const btnOffer = document.getElementById('btnRematchOffer');
+  const btnAccept = document.getElementById('btnRematchAccept');
+  const btnDecline = document.getElementById('btnRematchDecline');
+  const btnExit = document.getElementById('btnRematchExit');
+  if (!statusEl || !actionsEl || !btnOffer || !btnAccept || !btnDecline || !btnExit) return;
+
+  if (!onlineState.active) {
+    statusEl.style.display = 'none';
+    actionsEl.style.display = 'none';
+    return;
   }
+
+  actionsEl.style.display = 'flex';
+  btnOffer.textContent = lang === 'cs' ? 'Další hra' : 'Play again';
+  btnAccept.textContent = lang === 'cs' ? 'Přijmout' : 'Accept';
+  btnDecline.textContent = lang === 'cs' ? 'Odmítnout' : 'Decline';
+  btnExit.textContent = lang === 'cs' ? 'Ukončit' : 'Exit';
+
+  const myRole = onlineState.role;
+  if (!rematchData || !rematchData.status) {
+    statusEl.style.display = 'none';
+    btnOffer.style.display = 'inline-flex';
+    btnAccept.style.display = 'none';
+    btnDecline.style.display = 'none';
+    btnExit.style.display = 'inline-flex';
+    return;
+  }
+
+  if (rematchData.status === 'offered') {
+    statusEl.style.display = 'block';
+    if (rematchData.by === myRole) {
+      statusEl.textContent = lang === 'cs'
+        ? 'Nabídl jsi další hru. Čekání na odpověď soupeře...'
+        : 'You offered a rematch. Waiting for opponent...';
+      btnOffer.style.display = 'none';
+      btnAccept.style.display = 'none';
+      btnDecline.style.display = 'none';
+      btnExit.style.display = 'inline-flex';
+    } else {
+      statusEl.textContent = lang === 'cs'
+        ? 'Soupeř nabízí další hru. Chceš ji přijmout?'
+        : 'Opponent offers a rematch. Do you accept?';
+      btnOffer.style.display = 'none';
+      btnAccept.style.display = 'inline-flex';
+      btnDecline.style.display = 'inline-flex';
+      btnExit.style.display = 'none';
+    }
+    return;
+  }
+
+  statusEl.style.display = 'none';
+  btnOffer.style.display = 'inline-flex';
+  btnAccept.style.display = 'none';
+  btnDecline.style.display = 'none';
+  btnExit.style.display = 'inline-flex';
+}
+
+async function offerOnlineRematch() {
+  if (!onlineState.active || !onlineState.code) return;
+  const db = getFirebaseDb();
+  if (!db) return;
+  const now = Date.now();
+  onlineState.rematch = { status: 'offered', by: onlineState.role, at: now };
+  updateRematchModalUI(onlineState.rematch);
+  await db.ref(`rooms/${onlineState.code}`).update({
+    lastActivityAt: now,
+    rematch: onlineState.rematch
+  });
+}
+
+async function acceptOnlineRematch() {
+  if (!onlineState.active || !onlineState.code) return;
+  const db = getFirebaseDb();
+  if (!db) return;
+  const now = Date.now();
+  resetGame(true);
+  onlineState.status = 'active';
+  onlineState.rematch = null;
+  await db.ref(`rooms/${onlineState.code}`).update({
+    status: 'active',
+    codeReleased: false,
+    winner: null,
+    rematch: null,
+    lastActivityAt: now,
+    turnStartedAt: now,
+    gameState: {
+      blackDice: cloneGrid(blackDice),
+      nodes: cloneNodes(nodes),
+      turn,
+      moveHistory: [],
+      stateSnapshots: stateSnapshots.map(s => ({
+        blackDice: cloneGrid(s.blackDice),
+        nodes: cloneNodes(s.nodes),
+        turn: s.turn,
+        gameOver: Boolean(s.gameOver)
+      })),
+      gameOver: false,
+      winner: null
+    }
+  });
+  closeWinModal();
+  updateStatus();
+  renderBoard();
+}
+
+async function declineOnlineRematch() {
+  if (!onlineState.active || !onlineState.code) {
+    resetToInitialDefaultsAndDisconnect();
+    return;
+  }
+  const db = getFirebaseDb();
+  const code = onlineState.code;
+  if (db && code) {
+    try {
+      await db.ref(`rooms/${code}`).update({
+        status: 'finished',
+        codeReleased: true,
+        rematch: { status: 'declined', by: onlineState.role, at: Date.now() }
+      });
+    } catch (e) {}
+  }
+  await resetToInitialDefaultsAndDisconnect();
+}
+
+async function exitOnlineAfterGame() {
+  if (!onlineState.active || !onlineState.code) {
+    closeWinModal();
+    return;
+  }
+  const db = getFirebaseDb();
+  const code = onlineState.code;
+  if (db && code) {
+    try {
+      await db.ref(`rooms/${code}`).update({
+        status: 'finished',
+        codeReleased: true,
+        rematch: { status: 'ended', by: onlineState.role, at: Date.now() }
+      });
+    } catch (e) {}
+  }
+  await resetToInitialDefaultsAndDisconnect();
+}
+
+async function resetToInitialDefaultsAndDisconnect() {
+  await leaveOnlineGame(false);
+  mode = 'ai';
+  aiDepth = 1;
+  humanColor = 'blue';
+  humanOrder = 1;
+  showSums = true;
+  showMoves = true;
+  closeWinModal();
+  resetGame(true);
+  updateToggleButtons();
+  applyTranslations();
+  renderBoard();
 }
 
 function startInactivityWatchdog() {
@@ -2413,6 +2618,7 @@ async function leaveOnlineGame(releaseCode = false) {
   saveOnlineSession(null);
   const leaveBtn = document.getElementById('btnLeaveOnlineRoom');
   if (leaveBtn) leaveBtn.style.display = 'none';
+  updateToggleButtons();
   updateStatus();
   renderBoard();
 }
