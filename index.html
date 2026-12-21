@@ -28,16 +28,18 @@
     display: flex;
     justify-content: center;
     padding: 16px;
+    overflow-x: clip;
   }
   .app {
     width: 100%;
     max-width: 960px;
+    min-width: 0;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   @media (min-width: 820px) {
-    .app { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
+    .app { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: start; }
   }
   .card {
     background: var(--panel);
@@ -45,6 +47,8 @@
     border-radius: 16px;
     padding: 16px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    min-width: 0;
+    max-width: 100%;
   }
   .header {
     display: flex;
@@ -73,6 +77,8 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
+    min-width: 0;
+    max-width: 100%;
   }
   .pill-group {
     background: var(--panel-2);
@@ -80,8 +86,13 @@
     border-radius: 999px;
     padding: 3px;
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
+    max-width: 100%;
+  }
+  #difficultyGroup {
+    border-radius: 16px;
   }
   .pill-label {
     font-size: 12px;
