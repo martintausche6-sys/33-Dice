@@ -497,9 +497,9 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="onlineModal" onclick="if(event.target===this)closeOnlineModal()">
+<div class="modal-backdrop" id="onlineModal" onclick="if(event.target===this)handleOnlineModalClose()">
   <div class="modal" style="max-width:480px;position:relative;">
-    <button onclick="closeOnlineModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
+    <button onclick="handleOnlineModalClose()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
     <h2 id="onlineModalTitle">Online propojení (4místný kód)</h2>
     <div class="online-tabs">
       <button class="action-btn primary" id="tabOnlineCreate" style="justify-content:center;" onclick="switchOnlineTab('create')">Vytvořit kód</button>
@@ -2069,6 +2069,31 @@ function openOnlineModal() {
 function closeOnlineModal() {
   const m = document.getElementById('onlineModal');
   if (m) m.classList.remove('open');
+}
+
+async function handleOnlineModalClose() {
+  const joinPanel = document.getElementById('onlineJoinPanel');
+  const isJoinTab = joinPanel && joinPanel.style.display !== 'none';
+  closeOnlineModal();
+
+  if (onlineState.active && onlineState.status === 'active') {
+    return;
+  }
+
+  if (isJoinTab && !onlineState.active) {
+    await resetToInitialDefaultsAndDisconnect();
+    return;
+  }
+
+  if (onlineState.active && onlineState.role === 'host' && onlineState.status === 'waiting') {
+    await leaveOnlineGame(true);
+    await resetToInitialDefaultsAndDisconnect();
+    return;
+  }
+
+  if (!onlineState.active) {
+    await resetToInitialDefaultsAndDisconnect();
+  }
 }
 
 function switchOnlineTab(tab) {
