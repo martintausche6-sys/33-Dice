@@ -544,7 +544,12 @@
     <button onclick="closeSavedGamesModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
     <h2 id="savedGamesHeading">Odehrané partie</h2>
     <div id="savedGamesList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="action-btn" id="btnExportSavedGames" onclick="exportSavedGames()">Export</button>
+        <button class="action-btn" id="btnImportSavedGames" onclick="triggerImportSavedGames()">Import</button>
+        <input type="file" id="importSavedGamesInput" accept=".json,application/json" style="display:none;" onchange="handleImportSavedGames(event)" />
+      </div>
       <button class="action-btn" id="btnCloseSavedGames" onclick="closeSavedGamesModal()">Zavřít</button>
     </div>
   </div>
@@ -586,6 +591,12 @@ const I18N = {
     savedGames: "Partie",
     savedGamesTitle: "Odehrané partie",
     noSavedGames: "Zatím nebyly uloženy žádné odehrané partie.",
+    exportGames: "Export",
+    importGames: "Import",
+    deleteGame: "Smazat",
+    importSuccess: "Importováno partií: ",
+    importError: "Neplatný soubor pro import.",
+    confirmDelete: "Opravdu smazat tuto partii?",
     turnBlue: "Na tahu: Modrý hráč",
     turnRed: "Na tahu: Červený hráč",
     aiThinking: "AI přemýšlí...",
@@ -620,6 +631,12 @@ const I18N = {
     savedGames: "Games",
     savedGamesTitle: "Played Games",
     noSavedGames: "No played games saved yet.",
+    exportGames: "Export",
+    importGames: "Import",
+    deleteGame: "Delete",
+    importSuccess: "Imported games: ",
+    importError: "Invalid import file.",
+    confirmDelete: "Are you sure you want to delete this game?",
     turnBlue: "Turn: Blue Player",
     turnRed: "Turn: Red Player",
     aiThinking: "AI is thinking...",
@@ -722,13 +739,16 @@ function openSavedGamesModal() {
       const winColor = g.winner === 'blue' ? 'var(--blue-light)' : 'var(--red-light)';
       const winLabel = g.winner === 'blue' ? t.blue : t.red;
       const movesLabel = lang === 'cs' ? `Tahů: ${g.movesCount}` : `Moves: ${g.movesCount}`;
-      return `<button onclick="openSavedGameByIndex(${idx})" style="text-align:left;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div>
-          <div style="font-weight:700;font-size:14px;">${typeLabel} · <span style="color:${winColor};">${winLabel}</span></div>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${dateStr}</div>
-        </div>
-        <div style="font-size:12px;color:var(--muted);font-weight:600;">${movesLabel}</div>
-      </button>`;
+      return `<div style="display:flex;align-items:stretch;gap:6px;">
+        <button onclick="openSavedGameByIndex(${idx})" style="flex:1;text-align:left;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:700;font-size:14px;">${typeLabel} · <span style="color:${winColor};">${winLabel}</span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${dateStr}</div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);font-weight:600;">${movesLabel}</div>
+        </button>
+        <button onclick="deleteSavedGameByIndex(${idx})" title="${t.deleteGame}" aria-label="${t.deleteGame}" style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:0 12px;color:#f87171;cursor:pointer;font-size:16px;font-weight:700;">&times;</button>
+      </div>`;
     }).join('');
   }
   modal.classList.add('open');
@@ -737,6 +757,71 @@ function openSavedGamesModal() {
 function closeSavedGamesModal() {
   const modal = document.getElementById('savedGamesModal');
   if (modal) modal.classList.remove('open');
+}
+
+function deleteSavedGameByIndex(idx) {
+  const games = loadSavedGames();
+  if (idx < 0 || idx >= games.length) return;
+  games.splice(idx, 1);
+  try {
+    localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify(games));
+  } catch (e) {}
+  openSavedGamesModal();
+}
+
+function exportSavedGames() {
+  const games = loadSavedGames();
+  const dataStr = JSON.stringify(games, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `33-dice-partie-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function triggerImportSavedGames() {
+  const input = document.getElementById('importSavedGamesInput');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+function handleImportSavedGames(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const t = I18N[lang];
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!Array.isArray(imported)) {
+        alert(t.importError);
+        return;
+      }
+      const existing = loadSavedGames();
+      const existingIds = new Set(existing.map(g => g.id));
+      let addedCount = 0;
+      for (const g of imported) {
+        if (g && Array.isArray(g.stateSnapshots) && g.stateSnapshots.length > 0 && !existingIds.has(g.id)) {
+          existing.push(g);
+          existingIds.add(g.id);
+          addedCount++;
+        }
+      }
+      existing.sort((a, b) => new Date(b.playedAt || 0) - new Date(a.playedAt || 0));
+      localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify(existing.slice(0, 100)));
+      openSavedGamesModal();
+      alert(t.importSuccess + addedCount);
+    } catch (err) {
+      alert(t.importError);
+    }
+  };
+  reader.readAsText(file);
 }
 
 function openSavedGameByIndex(idx) {
@@ -1031,6 +1116,10 @@ function applyTranslations() {
   if (sgHeading) sgHeading.textContent = t.savedGamesTitle;
   const btnCloseSg = document.getElementById('btnCloseSavedGames');
   if (btnCloseSg) btnCloseSg.textContent = t.close;
+  const btnExp = document.getElementById('btnExportSavedGames');
+  if (btnExp) btnExp.textContent = t.exportGames;
+  const btnImp = document.getElementById('btnImportSavedGames');
+  if (btnImp) btnImp.textContent = t.importGames;
   document.getElementById('rulesHeading').textContent = t.rules + ' – ' + t.title;
   document.getElementById('rulesBody').innerHTML = t.rulesHtml;
   document.getElementById('btnCloseRules').textContent = t.close;
