@@ -467,7 +467,10 @@
   <div class="card">
     <div class="side-title">
       <span id="uiHistoryTitle">Zápis partie (notace)</span>
-      <button class="action-btn" style="padding:4px 10px;font-size:12px;" id="btnCopyNotation" onclick="copyNotation()">Kopírovat</button>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="action-btn" style="padding:4px 10px;font-size:12px;" id="btnSavedGames" onclick="openSavedGamesModal()">Partie</button>
+        <button class="action-btn" style="padding:4px 10px;font-size:12px;" id="btnCopyNotation" onclick="copyNotation()">Kopírovat</button>
+      </div>
     </div>
     <div class="nav-bar">
       <button class="nav-btn" id="btnNavStart" onclick="goToMove(0)" title="Začátek">|&lt;</button>
@@ -536,6 +539,17 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="savedGamesModal" onclick="if(event.target===this)closeSavedGamesModal()">
+  <div class="modal" style="max-width:520px;position:relative;">
+    <button onclick="closeSavedGamesModal()" aria-label="Close" style="position:absolute;top:12px;right:14px;background:transparent;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;">&times;</button>
+    <h2 id="savedGamesHeading">Odehrané partie</h2>
+    <div id="savedGamesList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button class="action-btn" id="btnCloseSavedGames" onclick="closeSavedGamesModal()">Zavřít</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="rulesModal" onclick="if(event.target===this)closeRules()">
   <div class="modal">
     <h2 id="rulesHeading">Pravidla hry 33 Dice</h2>
@@ -569,6 +583,9 @@ const I18N = {
     historyTitle: "Zápis partie (notace)",
     copy: "Kopírovat",
     copied: "Zkopírováno!",
+    savedGames: "Partie",
+    savedGamesTitle: "Odehrané partie",
+    noSavedGames: "Zatím nebyly uloženy žádné odehrané partie.",
     turnBlue: "Na tahu: Modrý hráč",
     turnRed: "Na tahu: Červený hráč",
     aiThinking: "AI přemýšlí...",
@@ -600,6 +617,9 @@ const I18N = {
     historyTitle: "Game Notation",
     copy: "Copy",
     copied: "Copied!",
+    savedGames: "Games",
+    savedGamesTitle: "Played Games",
+    noSavedGames: "No played games saved yet.",
     turnBlue: "Turn: Blue Player",
     turnRed: "Turn: Red Player",
     aiThinking: "AI is thinking...",
@@ -640,6 +660,108 @@ let hintSearching = false;
 let hintSearchTimer = null;
 let hintHideTimer = null;
 const hintCache = new Map();
+const SAVED_GAMES_KEY = '33dice_saved_games_v1';
+let reviewingSavedGame = false;
+let lastSavedGameSignature = null;
+
+function loadSavedGames() {
+  try {
+    const raw = localStorage.getItem(SAVED_GAMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveFinishedGameToArchive(winner) {
+  if (moveHistory.length === 0 || stateSnapshots.length === 0) return;
+  const sig = `${moveHistory.length}|${moveHistory[0].text}|${moveHistory[moveHistory.length - 1].text}|${winner || ''}`;
+  if (sig === lastSavedGameSignature) return;
+  lastSavedGameSignature = sig;
+
+  const games = loadSavedGames();
+  const gameType = onlineState.active ? 'online' : (mode === 'ai' ? 'ai' : 'pvp');
+  const entry = {
+    id: Date.now(),
+    playedAt: new Date().toISOString(),
+    type: gameType,
+    winner: winner || turn,
+    aiDepth: gameType === 'ai' ? aiDepth : null,
+    movesCount: moveHistory.length,
+    moveHistory: moveHistory.map(m => ({ ...m })),
+    stateSnapshots: stateSnapshots.map(s => ({
+      blackDice: cloneGrid(s.blackDice),
+      nodes: cloneNodes(s.nodes),
+      turn: s.turn,
+      gameOver: Boolean(s.gameOver)
+    }))
+  };
+  games.unshift(entry);
+  try {
+    localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify(games.slice(0, 100)));
+  } catch (e) {}
+}
+
+function openSavedGamesModal() {
+  const modal = document.getElementById('savedGamesModal');
+  const listEl = document.getElementById('savedGamesList');
+  if (!modal || !listEl) return;
+  const t = I18N[lang];
+  const games = loadSavedGames();
+  if (games.length === 0) {
+    listEl.innerHTML = `<div style="color:var(--muted);padding:10px;text-align:center;">${t.noSavedGames}</div>`;
+  } else {
+    listEl.innerHTML = games.map((g, idx) => {
+      const dt = new Date(g.playedAt);
+      const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleString(lang === 'cs' ? 'cs-CZ' : 'en-US');
+      const typeLabel = g.type === 'online'
+        ? 'Online'
+        : (g.type === 'ai' ? (lang === 'cs' ? 'Proti AI' : 'vs AI') : (lang === 'cs' ? '2 Hráči' : '2 Players'));
+      const winColor = g.winner === 'blue' ? 'var(--blue-light)' : 'var(--red-light)';
+      const winLabel = g.winner === 'blue' ? t.blue : t.red;
+      const movesLabel = lang === 'cs' ? `Tahů: ${g.movesCount}` : `Moves: ${g.movesCount}`;
+      return `<button onclick="openSavedGameByIndex(${idx})" style="text-align:left;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:700;font-size:14px;">${typeLabel} · <span style="color:${winColor};">${winLabel}</span></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${dateStr}</div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);font-weight:600;">${movesLabel}</div>
+      </button>`;
+    }).join('');
+  }
+  modal.classList.add('open');
+}
+
+function closeSavedGamesModal() {
+  const modal = document.getElementById('savedGamesModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function openSavedGameByIndex(idx) {
+  const games = loadSavedGames();
+  const g = games[idx];
+  if (!g || !Array.isArray(g.stateSnapshots) || g.stateSnapshots.length === 0) return;
+  closeSavedGamesModal();
+  if (aiTimer) {
+    clearTimeout(aiTimer);
+    aiTimer = null;
+  }
+  stopHintPreview();
+  pendingBlackBoost = null;
+  selectedNode = null;
+  validTargets = [];
+  reviewingSavedGame = true;
+  moveHistory = Array.isArray(g.moveHistory) ? g.moveHistory.map(m => ({ ...m })) : [];
+  stateSnapshots = g.stateSnapshots.map(s => ({
+    blackDice: cloneGrid(s.blackDice),
+    nodes: cloneNodes(s.nodes),
+    turn: s.turn,
+    gameOver: Boolean(s.gameOver)
+  }));
+  goToMove(stateSnapshots.length - 1);
+}
 
 function encodeBoardKey(bGrid, nGrid, playerToMove) {
   let bStr = '';
@@ -786,6 +908,7 @@ function isViewingPast() {
 
 function goToMove(idx) {
   if (pendingBlackBoost) return;
+  if (onlineState.active && !reviewingSavedGame) return;
   stopHintPreview();
   if (idx < 0) idx = 0;
   if (idx >= stateSnapshots.length) idx = stateSnapshots.length - 1;
@@ -819,7 +942,7 @@ function updateNavButtons() {
   const bNext = document.getElementById('btnNavNext');
   const bEnd = document.getElementById('btnNavEnd');
   if (!bStart) return;
-  const disabledAll = Boolean(pendingBlackBoost) || stateSnapshots.length <= 1;
+  const disabledAll = Boolean(pendingBlackBoost) || (onlineState.active && !reviewingSavedGame) || stateSnapshots.length <= 1;
   bStart.disabled = disabledAll || viewIndex <= 0;
   bPrev.disabled = disabledAll || viewIndex <= 0;
   bNext.disabled = disabledAll || viewIndex >= stateSnapshots.length - 1;
@@ -902,6 +1025,12 @@ function applyTranslations() {
   if (lblHint) lblHint.textContent = t.hint;
   document.getElementById('uiHistoryTitle').textContent = t.historyTitle;
   document.getElementById('btnCopyNotation').textContent = t.copy;
+  const btnSaved = document.getElementById('btnSavedGames');
+  if (btnSaved) btnSaved.textContent = t.savedGames;
+  const sgHeading = document.getElementById('savedGamesHeading');
+  if (sgHeading) sgHeading.textContent = t.savedGamesTitle;
+  const btnCloseSg = document.getElementById('btnCloseSavedGames');
+  if (btnCloseSg) btnCloseSg.textContent = t.close;
   document.getElementById('rulesHeading').textContent = t.rules + ' – ' + t.title;
   document.getElementById('rulesBody').innerHTML = t.rulesHtml;
   document.getElementById('btnCloseRules').textContent = t.close;
@@ -1018,6 +1147,8 @@ function resetGame(fromOnlineSync = false) {
   stateSnapshots = [];
   viewIndex = 0;
   gameOver = false;
+  reviewingSavedGame = false;
+  lastSavedGameSignature = null;
   pendingBlackBoost = null;
   closeWinModal();
   recordSnapshot();
@@ -1136,6 +1267,9 @@ function finalizeTurnAfterMove() {
   }
 
   recordSnapshot();
+  if (gameOver && winner) {
+    saveFinishedGameToArchive(winner);
+  }
   updateStatus();
   renderHistory();
   renderBoard();
@@ -1636,7 +1770,9 @@ function renderHistory() {
   box.innerHTML = moveHistory.map((m, idx) => {
     const cls = m.player === 'blue' ? 'move-blue' : 'move-red';
     const activeCls = (idx + 1 === viewIndex) ? ' active-move' : '';
-    return `<div class="move-row${activeCls}" onclick="goToMove(${idx + 1})"><span class="${cls}">${m.text}</span></div>`;
+    const clickAttr = (onlineState.active && !reviewingSavedGame) ? '' : ` onclick="goToMove(${idx + 1})"`;
+    const styleAttr = (onlineState.active && !reviewingSavedGame) ? ' style="cursor:default;"' : '';
+    return `<div class="move-row${activeCls}"${clickAttr}${styleAttr}><span class="${cls}">${m.text}</span></div>`;
   }).join('');
   if (!isViewingPast()) {
     box.scrollTop = box.scrollHeight;
@@ -2283,6 +2419,7 @@ function syncLocalFromRoomData(roomData) {
     onlineState.turnStartedAt = Number(roomData.turnStartedAt || Date.now());
 
     if (gameOver && roomData.winner) {
+      saveFinishedGameToArchive(roomData.winner);
       openWinModal(roomData.winner);
     }
     updateStatus();
